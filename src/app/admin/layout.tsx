@@ -97,15 +97,15 @@ export default function AdminLayout({
   };
 
   const isActive = (href: string) => {
-    // The main dashboard page is at /admin, not /admin/dashboard
-    if (href.endsWith('/dashboard')) {
-        return pathname === '/admin';
+    const currentPath = pathname + `?school=${schoolAlias}`;
+    if (href.endsWith('/dashboard?school=' + schoolAlias)) {
+        return currentPath === `/admin?school=${schoolAlias}`;
     }
-    return pathname.startsWith(href);
+    return currentPath.startsWith(href);
   };
   
   const menuItems = [
-    { href: `/admin/dashboard?school=${schoolAlias}`, icon: LayoutDashboard, label: 'Dashboard' },
+    { href: `/admin?school=${schoolAlias}`, icon: LayoutDashboard, label: 'Dashboard' },
     { href: `/admin/register-students?school=${schoolAlias}`, icon: UserPlus, label: 'Register Students' },
     { href: `/admin/record-marks?school=${schoolAlias}`, icon: FilePenLine, label: 'Record Marks' },
     { href: `/admin/monitor-marks?school=${schoolAlias}`, icon: Monitor, label: 'Monitor Marks' },
@@ -135,7 +135,7 @@ export default function AdminLayout({
               <SidebarMenu>
                 {menuItems.map(item => (
                   <SidebarMenuItem key={item.href}>
-                    <SidebarMenuButton href={item.href.replace('/admin/dashboard', '/admin')} isActive={isActive(item.href.replace('/admin/dashboard', '/admin'))} tooltip={item.label}>
+                    <SidebarMenuButton href={item.href} isActive={isActive(item.href)} tooltip={item.label}>
                       <item.icon className="w-4 h-4" />
                       <span>{item.label}</span>
                     </SidebarMenuButton>

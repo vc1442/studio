@@ -8,8 +8,17 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { signInWithEmailAndPassword } from 'firebase/auth';
+import { signInWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth';
 import { useFirebase } from '@/firebase';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+  DialogTrigger,
+} from '@/components/ui/dialog';
 
 export default function AdminLoginPage() {
   const [email, setEmail] = useState('');
@@ -20,6 +29,10 @@ export default function AdminLoginPage() {
   const schoolAlias = params.schoolAlias as string;
   const { toast } = useToast();
   const { auth } = useFirebase();
+
+  const [resetEmail, setResetEmail] = useState('');
+  const [isResetting, setIsResetting] = useState(false);
+  const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
 
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -33,7 +46,6 @@ export default function AdminLoginPage() {
         description: "Redirecting to your dashboard...",
       });
 
-      // Redirect to the admin dashboard with the school alias
       router.push(`/admin?school=${schoolAlias}`);
 
     } catch (error: any) {
@@ -48,40 +60,96 @@ export default function AdminLoginPage() {
     }
   };
 
+  const handlePasswordReset = async () => {
+    if (!resetEmail) {
+      toast({ variant: 'destructive', title: 'Email is required.' });
+      return;
+    }
+    setIsResetting(true);
+    try {
+      await sendPasswordResetEmail(auth, resetEmail);
+      toast({
+        title: 'Password Reset Email Sent',
+        description: 'Check your inbox for instructions to reset your password.',
+      });
+      setIsResetDialogOpen(false);
+    } catch (error: any) {
+      console.error("Password reset failed:", error);
+      toast({
+        variant: 'destructive',
+        title: 'Password Reset Failed',
+        description: error.message,
+      });
+    } finally {
+      setIsResetting(false);
+    }
+  };
+
   return (
-    <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
-      <motion.div
-        initial={{ opacity: 0, y: -20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-md"
-      >
-        <div className="bg-white rounded-2xl shadow-xl p-8 text-center">
-          <h1 className="text-3xl font-black text-slate-800 mb-2">Admin Portal</h1>
-          <p className="text-slate-500 mb-8">Sign in to manage <span className="font-bold text-brand-600">{schoolAlias.toUpperCase()}</span></p>
+    <Dialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen}>
+      <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
+        <motion.div
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="w-full max-w-md"
+        >
+          <div className="bg-white rounded-2xl shadow-xl p-8 text-center">
+            <h1 className="text-3xl font-black text-slate-800 mb-2">Admin Portal</h1>
+            <p className="text-slate-500 mb-8">Sign in to manage <span className="font-bold text-brand-600">{schoolAlias.toUpperCase()}</span></p>
 
-          <form onSubmit={handleLogin} className="space-y-6 text-left">
-            <div className="space-y-2">
-              <Label htmlFor="email">Email</Label>
-              <div className="relative">
-                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                <Input id="email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required className="pl-9" />
+            <form onSubmit={handleLogin} className="space-y-6 text-left">
+              <div className="space-y-2">
+                <Label htmlFor="email">Email</Label>
+                <div className="relative">
+                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                  <Input id="email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required className="pl-9" />
+                </div>
               </div>
-            </div>
 
-            <div className="space-y-2">
-              <Label htmlFor="password">Password</Label>
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                <Input id="password" type="password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} required className="pl-9" />
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="password">Password</Label>
+                   <DialogTrigger asChild>
+                    <Button variant="link" type="button" className="px-0 h-auto text-xs text-brand-600">Forgot Password?</Button>
+                  </DialogTrigger>
+                </div>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                  <Input id="password" type="password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} required className="pl-9" />
+                </div>
               </div>
-            </div>
 
-            <Button type="submit" className="w-full text-lg py-5 font-bold" disabled={isLoading}>
-              {isLoading ? 'Signing In...' : 'Sign In'}
-            </Button>
-          </form>
+              <Button type="submit" className="w-full text-lg py-5 font-bold" disabled={isLoading}>
+                {isLoading ? 'Signing In...' : 'Sign In'}
+              </Button>
+            </form>
+          </div>
+        </motion.div>
+      </div>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Reset Password</DialogTitle>
+          <DialogDescription>Enter your email address to receive a password reset link.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4">
+           <div className="space-y-2">
+            <Label htmlFor="reset-email-admin">Email</Label>
+            <Input
+              id="reset-email-admin"
+              type="email"
+              placeholder="admin@example.com"
+              value={resetEmail}
+              onChange={(e) => setResetEmail(e.target.value)}
+            />
+          </div>
         </div>
-      </motion.div>
-    </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setIsResetDialogOpen(false)}>Cancel</Button>
+          <Button onClick={handlePasswordReset} disabled={isResetting}>
+            {isResetting ? 'Sending...' : 'Send Reset Link'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }

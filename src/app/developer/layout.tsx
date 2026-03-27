@@ -8,6 +8,7 @@ import { SidebarProvider, Sidebar, SidebarTrigger, SidebarHeader, SidebarContent
 import { LayoutDashboard, School, Users, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { getAuth, signOut } from 'firebase/auth';
+import { usePathname } from 'next/navigation';
 
 function AuthGuard({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser();
@@ -51,6 +52,7 @@ export default function DeveloperLayout({
 }: {
   children: React.ReactNode
 }) {
+    const pathname = usePathname();
     const handleLogout = () => {
         const auth = getAuth();
         signOut(auth).then(() => {
@@ -74,13 +76,13 @@ export default function DeveloperLayout({
           <SidebarContent>
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton href="/developer" isActive={true} tooltip="School Requests">
+                <SidebarMenuButton href="/developer" isActive={pathname === '/developer'} tooltip="School Requests">
                   <School/>
                   <span>School Requests</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
-                <SidebarMenuButton href="#" tooltip="Manage Users">
+                <SidebarMenuButton href="/developer/manage-users" isActive={pathname === '/developer/manage-users'} tooltip="Manage Users">
                   <Users/>
                   <span>Manage Users</span>
                 </SidebarMenuButton>

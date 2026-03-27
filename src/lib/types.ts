@@ -22,3 +22,14 @@ export type School = {
   createdAt: Timestamp;
   updatedAt: Timestamp;
 };
+
+export type UserProfile = {
+    id: string;
+    fullName: string;
+    email: string;
+    phoneNumber: string;
+    isTeacher: boolean;
+    schoolAlias: string;
+    createdAt: Timestamp;
+    updatedAt: Timestamp;
+};

@@ -24,10 +24,7 @@
  * - School Admin Role: A /roles_admin collection links a user's UID to a specific
  *   {schoolAlias}, granting them full administrative rights over that school's data tree.
  * - User Data Privacy: User profiles in /users/{userId} are private and can only be
- *   read or written by the user themselves. User listing is disabled.
- * - Granular Access: Access for teachers and parents to specific documents like marks
- *   and students is governed by denormalized UID fields (e.g., 'teacherId', 'parentIds')
- *   on the documents they need to access.
+ *   read or written by the user themselves. User listing is restricted.
  *
  * Denormalization for Authorization:
  * To create simpler, more performant rules, data required for authorization is denormalized
@@ -103,6 +100,13 @@ service cloud.firestore {
     function isSchoolAdmin(schoolAlias) {
       let adminRole = get(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
       return isSignedIn() && adminRole.data.schoolAlias == schoolAlias;
+    }
+    
+    /**
+     * Checks if the signed-in user is an administrator for ANY school. Used for list queries.
+     */
+    function isASchoolAdmin() {
+    	return isSignedIn() && exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
     }
 
     /**
@@ -202,14 +206,20 @@ service cloud.firestore {
      * @path /users/{userId}
      * @allow (create, read, update) A user can manage their own profile document.
      * @deny (read) A user trying to access another user's profile information.
-     * @principle Enforces a strict data ownership model where a user's private data is accessible only to them. User listing is disabled.
+     * @principle Enforces a strict data ownership model where a user's private data is accessible only to them.
      */
     match /users/{userId} {
-      allow get: if isOwner(userId);
-      allow list: if false;
+      // A user can manage their own profile.
+      allow get, update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
       allow create: if isOwner(userId) && request.resource.data.id == userId;
-      allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
       allow delete: if isExistingOwner(userId);
+
+      // Developers can read any user profile and list all users.
+      allow get, list: if isDeveloper();
+      
+      // School admins can list users belonging to their school.
+      // This rule requires the client to include a `where("schoolAlias", "==", admin.schoolAlias)` clause.
+      allow list: if isASchoolAdmin() && request.query.where.schoolAlias == get(/databases/$(database)/documents/roles_admin/$(request.auth.uid)).data.schoolAlias;
     }
 
 
@@ -226,7 +236,7 @@ service cloud.firestore {
      */
     match /academicYears/{academicYearId} {
       allow get, list: if true;
-      allow create, update, delete: if isDeveloper(); // and isExistingDeveloper for update/delete
+      allow create, update, delete: if isDeveloper();
     }
 
     /**
