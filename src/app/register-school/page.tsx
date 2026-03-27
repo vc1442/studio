@@ -11,6 +11,7 @@ import { useToast } from '@/hooks/use-toast';
 import { getAuth, createUserWithEmailAndPassword } from 'firebase/auth';
 import { getFirestore, collection, addDoc, serverTimestamp } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
+import Image from 'next/image';
 
 export default function RegisterSchool() {
   const [schoolName, setSchoolName] = useState('');
