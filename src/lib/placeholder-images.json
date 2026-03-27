@@ -1,3 +1,46 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "logo",
+      "description": "BlingsMock Digital Logo",
+      "imageUrl": "https://picsum.photos/seed/blingsmock-logo/200/200",
+      "imageHint": "abstract logo"
+    },
+    {
+      "id": "user1",
+      "description": "User avatar 1",
+      "imageUrl": "https://picsum.photos/seed/user1/100/100",
+      "imageHint": "person face"
+    },
+    {
+      "id": "user2",
+      "description": "User avatar 2",
+      "imageUrl": "https://picsum.photos/seed/user2/100/100",
+      "imageHint": "person face"
+    },
+    {
+      "id": "user3",
+      "description": "User avatar 3",
+      "imageUrl": "https://picsum.photos/seed/user3/100/100",
+      "imageHint": "person face"
+    },
+    {
+      "id": "user4",
+      "description": "User avatar 4",
+      "imageUrl": "https://picsum.photos/seed/user4/100/100",
+      "imageHint": "person face"
+    },
+    {
+      "id": "event1",
+      "description": "Students in a classroom during an exam.",
+      "imageUrl": "https://picsum.photos/seed/event1/800/381",
+      "imageHint": "students classroom"
+    },
+    {
+      "id": "event2",
+      "description": "Students in a science lab.",
+      "imageUrl": "https://picsum.photos/seed/event2/800/1000",
+      "imageHint": "students lab"
+    }
+  ]
 }

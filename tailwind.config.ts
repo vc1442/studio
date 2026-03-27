@@ -10,9 +10,9 @@ export default {
   theme: {
     extend: {
       fontFamily: {
-        body: ['Inter', 'sans-serif'],
-        headline: ['Inter', 'sans-serif'],
-        code: ['monospace'],
+        sans: ['Inter', 'sans-serif'],
+        display: ['Outfit', 'sans-serif'],
+        mono: ['JetBrains Mono', 'monospace'],
       },
       colors: {
         background: 'hsl(var(--background))',
@@ -65,6 +65,19 @@ export default {
           border: 'hsl(var(--sidebar-border))',
           ring: 'hsl(var(--sidebar-ring))',
         },
+        brand: {
+          '50': '#f0f7ff',
+          '100': '#e0effe',
+          '200': '#bae0fd',
+          '300': '#7cc8fb',
+          '400': '#38abf8',
+          '500': '#0e91e9',
+          '600': '#0274c7',
+          '700': '#035ca1',
+          '800': '#074f85',
+          '900': '#0c426e',
+          '950': '#082a49',
+        }
       },
       borderRadius: {
         lg: 'var(--radius)',
@@ -95,5 +108,5 @@ export default {
       },
     },
   },
-  plugins: [require('tailwindcss-animate')],
+  plugins: [require('tailwindcss-animate'), require('@tailwindcss/typography')],
 } satisfies Config;
