@@ -28,6 +28,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { placeholderImages } from "@/lib/placeholder-images";
+import { useRouter } from "next/navigation";
+
 
 const logoImage = placeholderImages.find(p => p.id === 'logo');
 const userImages = [
@@ -47,6 +49,9 @@ export default function Home() {
   const [isDevLoginOpen, setIsDevLoginOpen] = useState(false);
   const [currentDateString, setCurrentDateString] = useState('');
   const [currentYear, setCurrentYear] = useState('');
+  const [schoolAlias, setSchoolAlias] = useState('');
+  const router = useRouter();
+
 
   const { scrollYProgress } = useScroll();
   const scaleX = useSpring(scrollYProgress, {
@@ -79,6 +84,13 @@ export default function Home() {
   const handleFingerprintClick = (e: React.MouseEvent) => {
     if (e.detail === 3) {
       setIsDevLoginOpen(true);
+    }
+  };
+
+  const handleAccessVault = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (schoolAlias) {
+      router.push(`/school/${schoolAlias.toLowerCase()}`);
     }
   };
 
@@ -210,7 +222,7 @@ export default function Home() {
                 {lang === 'en' ? 'FR' : 'EN'}
               </button>
 
-              <button className="px-5 py-2.5 bg-brand-600 text-white rounded-xl text-[10px] font-black tracking-widest uppercase hover:bg-brand-700 transition-all shadow-lg shadow-brand-500/20 active:scale-95">
+              <button onClick={() => router.push('/register-school')} className="px-5 py-2.5 bg-brand-600 text-white rounded-xl text-[10px] font-black tracking-widest uppercase hover:bg-brand-700 transition-all shadow-lg shadow-brand-500/20 active:scale-95">
                 {t.nav.getStarted}
               </button>
             </div>
@@ -244,7 +256,7 @@ export default function Home() {
             <div className="flex flex-col gap-6 text-2xl font-bold text-slate-900">
               <a href="#" onClick={() => setIsMenuOpen(false)}>{t.nav.teachers}</a>
               <a href="#" onClick={() => setIsMenuOpen(false)}>{t.nav.parents}</a>
-              <button className="w-full py-4 rounded-2xl bg-blue-600 text-white mt-4 shadow-lg">
+              <button onClick={() => {router.push('/register-school'); setIsMenuOpen(false);}} className="w-full py-4 rounded-2xl bg-blue-600 text-white mt-4 shadow-lg">
                 {t.nav.getStarted}
               </button>
             </div>
@@ -597,22 +609,25 @@ export default function Home() {
               ))}
             </div>
             
-            <form className="max-w-md mx-auto" onSubmit={(e) => e.preventDefault()}>
+            <form className="max-w-md mx-auto" onSubmit={handleAccessVault}>
               <div className="relative mb-6 group">
                 <input 
                   type="text" 
                   placeholder={t.registration.placeholder}
+                  value={schoolAlias}
+                  onChange={(e) => setSchoolAlias(e.target.value)}
                   className="w-full px-8 py-6 rounded-[2rem] bg-slate-50 border-2 border-slate-100 focus:border-brand-500 focus:bg-white outline-none transition-all font-mono text-xl text-center uppercase tracking-[0.2em] text-slate-900 placeholder:text-slate-300 shadow-inner"
                 />
                 <div className="absolute inset-0 rounded-[2rem] border-2 border-brand-500/0 group-focus-within:border-brand-500/20 pointer-events-none transition-all" />
               </div>
               
-              <button className="w-full py-6 rounded-[2rem] bg-slate-900 text-white font-black text-xl hover:bg-brand-600 transition-all duration-500 shadow-2xl shadow-slate-900/20 active:scale-95 uppercase tracking-widest">
+              <button type="submit" className="w-full py-6 rounded-[2rem] bg-slate-900 text-white font-black text-xl hover:bg-brand-600 transition-all duration-500 shadow-2xl shadow-slate-900/20 active:scale-95 uppercase tracking-widest">
                 {t.registration.button}
               </button>
               
               <motion.p 
                 whileHover={{ x: 5 }}
+                onClick={() => router.push('/register-school')}
                 className="mt-8 text-sm font-black text-brand-600 cursor-pointer hover:text-brand-700 transition-colors uppercase tracking-widest flex items-center justify-center gap-2"
               >
                 {t.registration.link}
@@ -706,15 +721,11 @@ export default function Home() {
           </DialogHeader>
           <div className="grid gap-4 py-4">
             <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="username" className="text-right">
-                Username
-              </Label>
+              <Label htmlFor="username">Username</Label>
               <Input id="username" value="dev_admin" className="col-span-3" />
             </div>
             <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="password-dev" className="text-right">
-                Password
-              </Label>
+              <Label htmlFor="password-dev">Password</Label>
               <Input id="password-dev" type="password" value="••••••••" className="col-span-3" />
             </div>
           </div>
