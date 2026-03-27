@@ -1,0 +1,1129 @@
+{
+  "entities": {
+    "School": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "School",
+      "type": "object",
+      "description": "Represents a school registered on the BlingsMock Digital platform.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the School entity, typically its alias (e.g., 'ghsb')."
+        },
+        "name": {
+          "type": "string",
+          "description": "The full official name of the school."
+        },
+        "address": {
+          "type": "string",
+          "description": "The physical address of the school."
+        },
+        "logoUrl": {
+          "type": "string",
+          "description": "URL to the school's logo image for display.",
+          "format": "uri"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the school was first registered on the platform.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp of the last update to the school's general details.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "address",
+        "logoUrl",
+        "createdAt"
+      ]
+    },
+    "SchoolRequest": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "SchoolRequest",
+      "type": "object",
+      "description": "Temporarily holds information for a new school and its prospective administrator during the registration and approval process.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the school registration request."
+        },
+        "schoolName": {
+          "type": "string",
+          "description": "The requested full official name of the school."
+        },
+        "schoolAlias": {
+          "type": "string",
+          "description": "The requested unique alias for the school (e.g., 'ghsb')."
+        },
+        "schoolAddress": {
+          "type": "string",
+          "description": "The requested physical address of the school."
+        },
+        "schoolLogoUrl": {
+          "type": "string",
+          "description": "URL to the requested school's logo image.",
+          "format": "uri"
+        },
+        "adminFullName": {
+          "type": "string",
+          "description": "Full name of the administrator submitting the request."
+        },
+        "adminEmail": {
+          "type": "string",
+          "description": "Email address of the administrator.",
+          "format": "email"
+        },
+        "adminPhoneNumber": {
+          "type": "string",
+          "description": "Phone number of the administrator."
+        },
+        "adminUserId": {
+          "type": "string",
+          "description": "Firebase Authentication User ID (UID) of the administrator account created during registration. (Relationship: UserProfile 1:1 SchoolRequest - via UID)"
+        },
+        "status": {
+          "type": "string",
+          "description": "Current status of the registration request (e.g., 'pending', 'approved', 'rejected')."
+        },
+        "requestedAt": {
+          "type": "string",
+          "description": "Timestamp when the registration request was submitted.",
+          "format": "date-time"
+        },
+        "approvedAt": {
+          "type": "string",
+          "description": "Timestamp when the request was approved by a developer.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "schoolName",
+        "schoolAlias",
+        "schoolAddress",
+        "schoolLogoUrl",
+        "adminFullName",
+        "adminEmail",
+        "adminPhoneNumber",
+        "adminUserId",
+        "status",
+        "requestedAt"
+      ]
+    },
+    "AdministratorRole": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "AdministratorRole",
+      "type": "object",
+      "description": "Defines the administrative role for a user within a specific school.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the administrator's role, which is the Firebase Auth User ID (UID) of the administrator. (Relationship: UserProfile 1:1 AdministratorRole)"
+        },
+        "schoolAlias": {
+          "type": "string",
+          "description": "Reference to the School entity's alias this administrator manages. (Relationship: School 1:N AdministratorRole)"
+        },
+        "roleName": {
+          "type": "string",
+          "description": "The specific role assigned to the user (e.g., 'admin')."
+        },
+        "assignedAt": {
+          "type": "string",
+          "description": "Timestamp when the administrator role was assigned.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "schoolAlias",
+        "roleName",
+        "assignedAt"
+      ]
+    },
+    "UserProfile": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "UserProfile",
+      "type": "object",
+      "description": "Stores general user profile information, encompassing administrators, teachers, and parents.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the user profile, which is the Firebase Auth User ID (UID)."
+        },
+        "fullName": {
+          "type": "string",
+          "description": "The full name of the user."
+        },
+        "email": {
+          "type": "string",
+          "description": "The email address of the user.",
+          "format": "email"
+        },
+        "phoneNumber": {
+          "type": "string",
+          "description": "The phone number of the user."
+        },
+        "isTeacher": {
+          "type": "boolean",
+          "description": "Indicates if this user functions as a teacher within a school context."
+        },
+        "schoolAlias": {
+          "type": "string",
+          "description": "Reference to the School entity's alias this user is primarily associated with. (Relationship: School 1:N UserProfile)"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the user profile was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp of the last update to the user's profile.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "fullName",
+        "email",
+        "schoolAlias",
+        "createdAt"
+      ]
+    },
+    "AcademicYear": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "AcademicYear",
+      "type": "object",
+      "description": "Represents a specific academic year.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the academic year (e.g., '2023-2024')."
+        },
+        "name": {
+          "type": "string",
+          "description": "The display name for the academic year (e.g., '2023-2024 Academic Year')."
+        },
+        "startDate": {
+          "type": "string",
+          "description": "The start date of the academic year.",
+          "format": "date"
+        },
+        "endDate": {
+          "type": "string",
+          "description": "The end date of the academic year.",
+          "format": "date"
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Indicates if this is the currently active academic year."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "startDate",
+        "endDate",
+        "isActive"
+      ]
+    },
+    "AcademicLevel": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "AcademicLevel",
+      "type": "object",
+      "description": "Represents distinct academic levels (e.g., O-Level, A-Level).",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the academic level (e.g., 'O-Level', 'A-Level')."
+        },
+        "name": {
+          "type": "string",
+          "description": "The display name for the academic level (e.g., 'Ordinary Level')."
+        },
+        "description": {
+          "type": "string",
+          "description": "A brief description of the academic level."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description"
+      ]
+    },
+    "MockType": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "MockType",
+      "type": "object",
+      "description": "Represents different types of mock examinations (e.g., PRE-MOCK, MOCK).",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the mock examination type (e.g., 'PRE-MOCK', 'MOCK')."
+        },
+        "name": {
+          "type": "string",
+          "description": "The display name for the mock type (e.g., 'Pre-Mock Examination')."
+        },
+        "description": {
+          "type": "string",
+          "description": "A brief description of the mock examination type."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description"
+      ]
+    },
+    "Subject": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Subject",
+      "type": "object",
+      "description": "Represents an official subject for the Cameroon GCE, independent of schools.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the subject (e.g., 'MATHEMATICS', 'BIOLOGY')."
+        },
+        "name": {
+          "type": "string",
+          "description": "The display name of the subject (e.g., 'Mathematics')."
+        },
+        "description": {
+          "type": "string",
+          "description": "A brief description of the subject."
+        },
+        "academicLevelIds": {
+          "type": "array",
+          "description": "References to AcademicLevel.id that offer this subject. (Relationship: AcademicLevel N:M Subject)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "hasPracticalComponent": {
+          "type": "boolean",
+          "description": "Indicates if the subject includes a practical examination component."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "description",
+        "academicLevelIds",
+        "hasPracticalComponent"
+      ]
+    },
+    "SubjectSeries": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "SubjectSeries",
+      "type": "object",
+      "description": "Defines pre-configured subject combinations for Advanced Level students (e.g., Science Series S1, Arts Series A2).",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the A-Level subject series (e.g., 'S1', 'A1')."
+        },
+        "name": {
+          "type": "string",
+          "description": "The display name of the subject series (e.g., 'Science Series 1')."
+        },
+        "academicLevelId": {
+          "type": "string",
+          "description": "Reference to the AcademicLevel.id this series belongs to (expected to be 'A-Level'). (Relationship: AcademicLevel 1:N SubjectSeries)"
+        },
+        "subjectIds": {
+          "type": "array",
+          "description": "References to Subject.id included in this series. (Relationship: Subject N:M SubjectSeries)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "description": {
+          "type": "string",
+          "description": "A brief description of the subject series and its typical focus."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "academicLevelId",
+        "subjectIds",
+        "description"
+      ]
+    },
+    "Class": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Class",
+      "type": "object",
+      "description": "Represents a specific class (e.g., Form Five Arts) within a school for a given academic year.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the class."
+        },
+        "schoolAlias": {
+          "type": "string",
+          "description": "Reference to the School entity's alias this class belongs to. (Relationship: School 1:N Class)"
+        },
+        "academicYearId": {
+          "type": "string",
+          "description": "Reference to the AcademicYear.id this class is part of. (Relationship: AcademicYear 1:N Class)"
+        },
+        "academicLevelId": {
+          "type": "string",
+          "description": "Reference to the AcademicLevel.id this class belongs to. (Relationship: AcademicLevel 1:N Class)"
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the class (e.g., 'FORM FIVE ARTS')."
+        },
+        "subjectSeriesId": {
+          "type": "string",
+          "description": "Optional reference to the SubjectSeries.id for A-Level classes. (Relationship: SubjectSeries 1:N Class)"
+        },
+        "isRegistrationLocked": {
+          "type": "boolean",
+          "description": "Indicates if student registration for this class is locked, preventing further changes to student IDs."
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the class was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp of the last update to the class details.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "schoolAlias",
+        "academicYearId",
+        "academicLevelId",
+        "name",
+        "isRegistrationLocked",
+        "createdAt"
+      ]
+    },
+    "Student": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Student",
+      "type": "object",
+      "description": "Represents a student enrolled in a class within a school for a specific academic year.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the student."
+        },
+        "schoolAlias": {
+          "type": "string",
+          "description": "Reference to the School entity's alias this student attends. (Relationship: School 1:N Student)"
+        },
+        "academicYearId": {
+          "type": "string",
+          "description": "Reference to the AcademicYear.id this student is enrolled in. (Relationship: AcademicYear 1:N Student)"
+        },
+        "classId": {
+          "type": "string",
+          "description": "Reference to the Class.id this student belongs to. (Relationship: Class 1:N Student)"
+        },
+        "studentIdentifier": {
+          "type": "string",
+          "description": "The unique, school-generated student ID (e.g., 'GHSB/S/23/001')."
+        },
+        "fullName": {
+          "type": "string",
+          "description": "The full name of the student."
+        },
+        "gender": {
+          "type": "string",
+          "description": "The gender of the student (e.g., 'Male', 'Female')."
+        },
+        "dateOfBirth": {
+          "type": "string",
+          "description": "The student's date of birth.",
+          "format": "date"
+        },
+        "parentIds": {
+          "type": "array",
+          "description": "References to UserProfile.id of parents/guardians associated with this student. (Relationship: UserProfile N:M Student)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "registeredAt": {
+          "type": "string",
+          "description": "Timestamp when the student was registered.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp of the last update to the student's details.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "schoolAlias",
+        "academicYearId",
+        "classId",
+        "studentIdentifier",
+        "fullName",
+        "registeredAt"
+      ]
+    },
+    "GradeBoundary": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "GradeBoundary",
+      "type": "object",
+      "description": "Defines the score ranges for each grade (A, B, C, etc.) specific to a school and academic level.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the grade boundary set."
+        },
+        "schoolAlias": {
+          "type": "string",
+          "description": "Reference to the School entity's alias this grade boundary set applies to. (Relationship: School 1:N GradeBoundary)"
+        },
+        "academicLevelId": {
+          "type": "string",
+          "description": "Reference to the AcademicLevel.id this grade boundary set applies to. (Relationship: AcademicLevel 1:N GradeBoundary)"
+        },
+        "gradeRanges": {
+          "type": "array",
+          "description": "An array defining the score ranges for each grade.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp when the grade boundary set was created.",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp of the last update to the grade boundary set.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "schoolAlias",
+        "academicLevelId",
+        "gradeRanges",
+        "createdAt"
+      ]
+    },
+    "Mark": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Mark",
+      "type": "object",
+      "description": "Records an individual student's score and grade for a specific subject, mock type, and academic year.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the mark entry."
+        },
+        "studentId": {
+          "type": "string",
+          "description": "Reference to the Student.id who received this mark. (Relationship: Student 1:N Mark)"
+        },
+        "subjectId": {
+          "type": "string",
+          "description": "Reference to the Subject.id for which this mark was given. (Relationship: Subject 1:N Mark)"
+        },
+        "mockTypeId": {
+          "type": "string",
+          "description": "Reference to the MockType.id for this mark. (Relationship: MockType 1:N Mark)"
+        },
+        "academicYearId": {
+          "type": "string",
+          "description": "Reference to the AcademicYear.id this mark belongs to. (Relationship: AcademicYear 1:N Mark)"
+        },
+        "schoolAlias": {
+          "type": "string",
+          "description": "Reference to the School entity's alias this mark belongs to. (Relationship: School 1:N Mark)"
+        },
+        "score": {
+          "type": "number",
+          "description": "The score obtained by the student for this subject and mock type."
+        },
+        "grade": {
+          "type": "string",
+          "description": "The calculated grade for the score based on grade boundaries."
+        },
+        "teacherId": {
+          "type": "string",
+          "description": "Reference to the UserProfile.id of the teacher who submitted this mark. (Relationship: UserProfile 1:N Mark)"
+        },
+        "submittedAt": {
+          "type": "string",
+          "description": "Timestamp when the mark was submitted.",
+          "format": "date-time"
+        },
+        "isLocked": {
+          "type": "boolean",
+          "description": "Indicates if this mark is locked from further edits by the teacher."
+        },
+        "verifiedByAdminId": {
+          "type": "string",
+          "description": "Optional reference to the UserProfile.id of the administrator who verified this mark. (Relationship: UserProfile 1:N Mark)"
+        },
+        "verifiedAt": {
+          "type": "string",
+          "description": "Timestamp when the mark was verified by an administrator.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "studentId",
+        "subjectId",
+        "mockTypeId",
+        "academicYearId",
+        "schoolAlias",
+        "score",
+        "grade",
+        "teacherId",
+        "submittedAt",
+        "isLocked"
+      ]
+    },
+    "CareerPath": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "CareerPath",
+      "type": "object",
+      "description": "Provides information about potential university courses and career paths based on A-Level series.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the career path."
+        },
+        "title": {
+          "type": "string",
+          "description": "The title of the career path (e.g., 'Medicine')."
+        },
+        "description": {
+          "type": "string",
+          "description": "A detailed description of the career path, including job outlook and responsibilities."
+        },
+        "subjectSeriesIds": {
+          "type": "array",
+          "description": "References to SubjectSeries.id that are relevant for this career path. (Relationship: SubjectSeries N:M CareerPath)",
+          "items": {
+            "type": "string"
+          }
+        },
+        "universityCourses": {
+          "type": "array",
+          "description": "List of associated university courses for this career path.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "relatedSkills": {
+          "type": "array",
+          "description": "List of skills relevant to this career path.",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "description",
+        "subjectSeriesIds"
+      ]
+    },
+    "SchoolSettings": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "SchoolSettings",
+      "type": "object",
+      "description": "Stores school-specific branding and configuration details for printable documents.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the school's settings, which is the school alias. (Relationship: School 1:1 SchoolSettings)"
+        },
+        "schoolName": {
+          "type": "string",
+          "description": "The full official name of the school for branding purposes on documents."
+        },
+        "schoolAddress": {
+          "type": "string",
+          "description": "The official address of the school for documents."
+        },
+        "schoolLogoUrl": {
+          "type": "string",
+          "description": "URL to the school's official logo for documents.",
+          "format": "uri"
+        },
+        "schoolSlogan": {
+          "type": "string",
+          "description": "An optional slogan or motto for the school to appear on documents."
+        },
+        "principalName": {
+          "type": "string",
+          "description": "The name of the school principal for official document signatures."
+        },
+        "deanOfStudiesName": {
+          "type": "string",
+          "description": "The name of the dean of studies for official document signatures."
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Timestamp of the last update to these school settings.",
+          "format": "date-time"
+        },
+        "updatedByAdminId": {
+          "type": "string",
+          "description": "Reference to the UserProfile.id of the administrator who last updated these settings. (Relationship: UserProfile 1:N SchoolSettings)"
+        }
+      },
+      "required": [
+        "id",
+        "schoolName",
+        "schoolAddress",
+        "schoolLogoUrl",
+        "principalName",
+        "deanOfStudiesName",
+        "updatedAt",
+        "updatedByAdminId"
+      ]
+    },
+    "TeacherSubjectAssignment": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "TeacherSubjectAssignment",
+      "type": "object",
+      "description": "Links a specific teacher to a subject they teach within a school and academic year, relevant for mark monitoring.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the teacher-subject assignment."
+        },
+        "teacherId": {
+          "type": "string",
+          "description": "Reference to the UserProfile.id of the teacher. (Relationship: UserProfile 1:N TeacherSubjectAssignment)"
+        },
+        "subjectId": {
+          "type": "string",
+          "description": "Reference to the Subject.id being taught. (Relationship: Subject 1:N TeacherSubjectAssignment)"
+        },
+        "schoolAlias": {
+          "type": "string",
+          "description": "Reference to the School entity's alias where this assignment is valid. (Relationship: School 1:N TeacherSubjectAssignment)"
+        },
+        "academicYearId": {
+          "type": "string",
+          "description": "Reference to the AcademicYear.id for which this assignment is valid. (Relationship: AcademicYear 1:N TeacherSubjectAssignment)"
+        },
+        "assignedAt": {
+          "type": "string",
+          "description": "Timestamp when the teacher was assigned to the subject for the given context.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "teacherId",
+        "subjectId",
+        "schoolAlias",
+        "academicYearId",
+        "assignedAt"
+      ]
+    },
+    "Event": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Event",
+      "type": "object",
+      "description": "Represents a live update or announcement related to mock examinations or platform activities.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the event or update."
+        },
+        "title": {
+          "type": "string",
+          "description": "The title of the event or update."
+        },
+        "description": {
+          "type": "string",
+          "description": "A detailed description of the event or update."
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "URL to an image illustrating the event.",
+          "format": "uri"
+        },
+        "publishedAt": {
+          "type": "string",
+          "description": "Timestamp when the event was published.",
+          "format": "date-time"
+        },
+        "eventType": {
+          "type": "string",
+          "description": "The type of event (e.g., 'MockExamUpdate', 'Announcement')."
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "description",
+        "imageUrl",
+        "publishedAt",
+        "eventType"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/schoolRequests/{schoolRequestId}",
+        "definition": {
+          "entityName": "SchoolRequest",
+          "schema": {
+            "$ref": "#/backend/entities/SchoolRequest"
+          },
+          "description": "Stores temporary documents for schools awaiting developer approval. Accessible by the submitting administrator (read-only) and developers (full CRUD). Includes the requesting administrator's UID for linking. Uses 'status' field for explicit state modeling.",
+          "params": [
+            {
+              "name": "schoolRequestId",
+              "description": "Unique identifier for the school registration request."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/schools/{schoolAlias}",
+        "definition": {
+          "entityName": "School",
+          "schema": {
+            "$ref": "#/backend/entities/School"
+          },
+          "description": "Stores approved school profiles, using the school's unique alias as the document ID. Publicly readable for initial access (e.g., landing page), and managed by its designated administrator.",
+          "params": [
+            {
+              "name": "schoolAlias",
+              "description": "The unique alias of the school, used as the document ID."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/roles_admin/{adminUserId}",
+        "definition": {
+          "entityName": "AdministratorRole",
+          "schema": {
+            "$ref": "#/backend/entities/AdministratorRole"
+          },
+          "description": "Defines administrative roles by storing documents where the ID is the Firebase Auth User ID (UID) of the administrator. Contains 'schoolAlias' to link the admin to their managed school. This collection serves as the primary DBAC mechanism for school-level administration.",
+          "params": [
+            {
+              "name": "adminUserId",
+              "description": "The Firebase Auth User ID (UID) of the administrator."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/roles_developer/{developerUid}",
+        "definition": {
+          "entityName": "DeveloperRole",
+          "schema": {
+            "$ref": "#/backend/entities/AdministratorRole"
+          },
+          "description": "Stores documents where the ID is a Firebase Auth User ID (UID) of a user with developer permissions. Serves as a DBAC mechanism for developer portal access. While reusing the AdministratorRole schema for simplicity, it implies a developer context rather than a school admin context.",
+          "params": [
+            {
+              "name": "developerUid",
+              "description": "The Firebase Auth User ID (UID) of the developer."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "UserProfile",
+          "schema": {
+            "$ref": "#/backend/entities/UserProfile"
+          },
+          "description": "Stores general user profile information (administrators, teachers, parents) with the Firebase Auth User ID (UID) as the document ID. Each user can read/write their own profile. Includes 'schoolAlias' for primary affiliation and 'isTeacher' flag.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The Firebase Auth User ID (UID) of the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/academicYears/{academicYearId}",
+        "definition": {
+          "entityName": "AcademicYear",
+          "schema": {
+            "$ref": "#/backend/entities/AcademicYear"
+          },
+          "description": "Globally accessible collection for defining academic years. Read by all users, writeable by developers/global admins.",
+          "params": [
+            {
+              "name": "academicYearId",
+              "description": "Unique identifier for the academic year (e.g., '2023-2024')."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/academicLevels/{academicLevelId}",
+        "definition": {
+          "entityName": "AcademicLevel",
+          "schema": {
+            "$ref": "#/backend/entities/AcademicLevel"
+          },
+          "description": "Globally accessible collection for defining academic levels (e.g., O-Level, A-Level). Read by all users, writeable by developers/global admins.",
+          "params": [
+            {
+              "name": "academicLevelId",
+              "description": "Unique identifier for the academic level (e.g., 'O-Level')."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/mockTypes/{mockTypeId}",
+        "definition": {
+          "entityName": "MockType",
+          "schema": {
+            "$ref": "#/backend/entities/MockType"
+          },
+          "description": "Globally accessible collection for defining mock examination types (e.g., PRE-MOCK, MOCK). Read by all users, writeable by developers/global admins.",
+          "params": [
+            {
+              "name": "mockTypeId",
+              "description": "Unique identifier for the mock examination type (e.g., 'PRE-MOCK')."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/subjects/{subjectId}",
+        "definition": {
+          "entityName": "Subject",
+          "schema": {
+            "$ref": "#/backend/entities/Subject"
+          },
+          "description": "Globally accessible collection for official GCE subjects. Read by all users, writeable by developers/global admins.",
+          "params": [
+            {
+              "name": "subjectId",
+              "description": "Unique identifier for the subject (e.g., 'MATHEMATICS')."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/subjectSeries/{subjectSeriesId}",
+        "definition": {
+          "entityName": "SubjectSeries",
+          "schema": {
+            "$ref": "#/backend/entities/SubjectSeries"
+          },
+          "description": "Globally accessible collection for A-Level subject series. Read by all users, writeable by developers/global admins.",
+          "params": [
+            {
+              "name": "subjectSeriesId",
+              "description": "Unique identifier for the subject series (e.g., 'S1')."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/careerPaths/{careerPathId}",
+        "definition": {
+          "entityName": "CareerPath",
+          "schema": {
+            "$ref": "#/backend/entities/CareerPath"
+          },
+          "description": "Globally accessible collection providing information about career paths. Read by all (e.g., Parent Portal), writeable by developers/global admins.",
+          "params": [
+            {
+              "name": "careerPathId",
+              "description": "Unique identifier for the career path."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/events/{eventId}",
+        "definition": {
+          "entityName": "Event",
+          "schema": {
+            "$ref": "#/backend/entities/Event"
+          },
+          "description": "Globally accessible collection for live updates and announcements. Read by all (e.g., Home Page), writeable by developers/global admins.",
+          "params": [
+            {
+              "name": "eventId",
+              "description": "Unique identifier for the event."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/schools/{schoolAlias}/academicYears/{academicYearId}/classes/{classId}",
+        "definition": {
+          "entityName": "Class",
+          "schema": {
+            "$ref": "#/backend/entities/Class"
+          },
+          "description": "Stores classes specific to a school and academic year. Accessible by the administrator of the '{schoolAlias}'. The document implicitly contains 'schoolAlias' and 'academicYearId' through its path.",
+          "params": [
+            {
+              "name": "schoolAlias",
+              "description": "The unique alias of the school."
+            },
+            {
+              "name": "academicYearId",
+              "description": "Unique identifier for the academic year."
+            },
+            {
+              "name": "classId",
+              "description": "Unique identifier for the class."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/schools/{schoolAlias}/academicYears/{academicYearId}/classes/{classId}/students/{studentId}",
+        "definition": {
+          "entityName": "Student",
+          "schema": {
+            "$ref": "#/backend/entities/Student"
+          },
+          "description": "Stores student enrollment details for a specific class, academic year, and school. Accessible by the administrator of '{schoolAlias}', and parents linked via the denormalized 'parentIds' array.",
+          "params": [
+            {
+              "name": "schoolAlias",
+              "description": "The unique alias of the school."
+            },
+            {
+              "name": "academicYearId",
+              "description": "Unique identifier for the academic year."
+            },
+            {
+              "name": "classId",
+              "description": "Unique identifier for the class."
+            },
+            {
+              "name": "studentId",
+              "description": "Unique identifier for the student."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/schools/{schoolAlias}/gradeBoundaries/{gradeBoundaryId}",
+        "definition": {
+          "entityName": "GradeBoundary",
+          "schema": {
+            "$ref": "#/backend/entities/GradeBoundary"
+          },
+          "description": "Stores grade definitions for a specific school and academic level. Accessible by the administrator of '{schoolAlias}'.",
+          "params": [
+            {
+              "name": "schoolAlias",
+              "description": "The unique alias of the school."
+            },
+            {
+              "name": "gradeBoundaryId",
+              "description": "Unique identifier for the grade boundary set."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/schools/{schoolAlias}/academicYears/{academicYearId}/marks/{markId}",
+        "definition": {
+          "entityName": "Mark",
+          "schema": {
+            "$ref": "#/backend/entities/Mark"
+          },
+          "description": "Records individual student marks and grades. Highly denormalized for authorization independence: includes 'schoolAlias', 'academicYearId', 'studentId', 'subjectId', 'mockTypeId', 'teacherId', and 'isLocked'. This enables efficient rules for teachers (their own marks), parents (their children's marks), and admins (all school marks) without parent document lookups.",
+          "params": [
+            {
+              "name": "schoolAlias",
+              "description": "The unique alias of the school."
+            },
+            {
+              "name": "academicYearId",
+              "description": "Unique identifier for the academic year."
+            },
+            {
+              "name": "markId",
+              "description": "Unique identifier for the mark entry."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/schools/{schoolAlias}/settings/settings",
+        "definition": {
+          "entityName": "SchoolSettings",
+          "schema": {
+            "$ref": "#/backend/entities/SchoolSettings"
+          },
+          "description": "Stores school-specific branding and configuration as a singleton document for '{schoolAlias}'. Managed by the school's administrator. Includes 'updatedByAdminId' for granular access control.",
+          "params": [
+            {
+              "name": "schoolAlias",
+              "description": "The unique alias of the school."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/schools/{schoolAlias}/academicYears/{academicYearId}/teacherSubjectAssignments/{assignmentId}",
+        "definition": {
+          "entityName": "TeacherSubjectAssignment",
+          "schema": {
+            "$ref": "#/backend/entities/TeacherSubjectAssignment"
+          },
+          "description": "Links teachers to subjects for a specific school and academic year. Denormalizes 'teacherId', 'schoolAlias', and 'academicYearId' for efficient authorization, allowing teachers to access their own assignments and admins to manage all assignments within their school context.",
+          "params": [
+            {
+              "name": "schoolAlias",
+              "description": "The unique alias of the school."
+            },
+            {
+              "name": "academicYearId",
+              "description": "Unique identifier for the academic year."
+            },
+            {
+              "name": "assignmentId",
+              "description": "Unique identifier for the teacher-subject assignment."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The recommended Firestore structure prioritizes **Authorization Independence** and **Structural Segregation** to ensure simple, robust, and debuggable security rules. \n\n**Authorization Independence via Denormalization:**\n\n1.  **Mark Documents (`/schools/{schoolAlias}/academicYears/{academicYearId}/marks/{markId}`):** These documents are critical for various user types (teachers, admins, parents). To achieve authorization independence, all necessary context for access control is denormalized directly into the `Mark` document. This includes `schoolAlias`, `academicYearId`, `studentId`, `teacherId`, `mockTypeId`, and `subjectId`. This allows security rules to check `request.auth.uid == resource.data.teacherId` for teacher access, or efficiently query for marks belonging to a student (which a parent can own) using `studentId`. This eliminates the need for expensive and complex `get()` calls to parent `Class` or `Student` documents within mark rules, directly supporting atomic operations and simpler debugging.\n\n2.  **Student Documents (`/schools/{schoolAlias}/academicYears/{academicYearId}/classes/{classId}/students/{studentId}`):** The `parentIds` field, an array of Firebase Auth UIDs, is stored directly in each `Student` document. This enables a parent to securely `list` all their associated students by querying `parentIds array-contains request.auth.uid`. Similarly, `schoolAlias`, `academicYearId`, and `classId` are naturally part of the document's hierarchical path, making direct path matching for admin rules straightforward.\n\n3.  **TeacherSubjectAssignment Documents (`/schools/{schoolAlias}/academicYears/{academicYearId}/teacherSubjectAssignments/{assignmentId}`):** The `teacherId`, `schoolAlias`, and `academicYearId` fields are denormalized into the assignment document. This allows a teacher to `list` their own assignments by checking `resource.data.teacherId == request.auth.uid` without traversing multiple parent collections.\n\n4.  **Admin and User Profiles (`/roles_admin/{adminUserId}`, `/users/{userId}`):** Admin roles are stored in a top-level collection `/roles_admin` using the `adminUserId` as the document ID. This enables quick `get()` operations in security rules (e.g., `get(/roles_admin/$(request.auth.uid)).exists()`) to establish global admin status for a particular school, which is then used to grant broader access to the school's subcollections. User profiles are directly linked to `request.auth.uid` via the `/users/{userId}` path, ensuring direct ownership.\n\n**Querying for Authorization & Performance (QAPs):**\n\n1.  **Structural Segregation:** Data with different security postures is separated into distinct collections or subcollections. For instance, global static data (e.g., `academicYears`, `subjects`) is at the top level and publicly readable, while school-specific operational data (e.g., `classes`, `students`, `marks`) is nested under `/schools/{schoolAlias}/...`. This prevents unintended data exposure and simplifies rules by ensuring all documents within a given path share similar access requirements.\n\n2.  **Efficient `list` Operations:**\n    *   **Admin Access:** For school-specific data, rules can check `request.path[2] == get(/roles_admin/$(request.auth.uid)).data.schoolAlias` (or equivalent checks on the document's denormalized `schoolAlias` field). This allows administrators to `list` all data within their assigned school's context.\n    *   **Teacher Access (e.g., Marks, Assignments):** Teachers can securely `list` their own marks or assignments by filtering on the denormalized `teacherId` field (e.g., `db.collection('marks').where('teacherId', '==', request.auth.uid)`). Rules ensure that `resource.data.teacherId == request.auth.uid` on writes and reads.\n    *   **Parent Access (e.g., Students, Marks):** Parents can `list` their children's `Student` documents using a query like `db.collection('students').where('parentIds', 'array-contains', request.auth.uid)`. Once they have their children's `studentId`s, they can then `list` their `Mark` documents by querying `db.collection('marks').where('studentId', 'in', parentOwnedStudentIds)`. The denormalized `studentId` in `Mark` documents is crucial for this efficient parent-specific `list` without cross-collection `get()` operations.\n\n3.  **Explicit State Modeling:** The `SchoolRequest` uses a `status` field (`pending`, `approved`, `rejected`) for clear workflow management. `Mark` documents include an `isLocked` boolean to prevent further teacher edits, enabling robust admin control.\n\nThis design minimizes reliance on cross-document `get()` calls in rules (especially for granular data like marks), enables atomic batch operations for approvals, and supports complex `list` queries from different user roles securely and efficiently."
+  }
+}
