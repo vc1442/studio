@@ -2,10 +2,10 @@
 
 import { useUser, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
 import { useRouter } from 'next/navigation';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { doc } from 'firebase/firestore';
 import { SidebarProvider, Sidebar, SidebarTrigger, SidebarHeader, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton } from '@/components/ui/sidebar';
-import { LayoutDashboard, School, Users, LogOut } from 'lucide-react';
+import { LayoutDashboard, School, Users, LogOut, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { getAuth, signOut } from 'firebase/auth';
 import { usePathname } from 'next/navigation';
@@ -14,15 +14,17 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
   const firestore = useFirestore();
+  const [authError, setAuthError] = useState<string | null>(null);
 
   const developerRoleRef = useMemoFirebase(() => {
     if (!user || !firestore) return null;
     return doc(firestore, 'roles_developer', user.uid);
   }, [user, firestore]);
 
-  const { data: developerRole, isLoading: isRoleLoading } = useDoc(developerRoleRef);
+  const { data: developerRole, isLoading: isRoleLoading, error: roleError } = useDoc(developerRoleRef);
   
   useEffect(() => {
+    setAuthError(null);
     if (isUserLoading || isRoleLoading) {
       return;
     }
@@ -32,18 +34,41 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    if (!developerRole) {
-      console.warn("Access denied. User is not a developer.");
-      router.replace('/');
+    if (roleError) {
+      setAuthError(`A database error occurred while checking permissions: ${roleError.message}`);
       return;
     }
-  }, [user, isUserLoading, developerRole, isRoleLoading, router]);
 
-  if (isUserLoading || isRoleLoading || !developerRole) {
-    return <div className="flex h-screen items-center justify-center">Loading Developer Portal...</div>;
+    if (!developerRole) {
+      setAuthError(`Access Denied: Your account lacks developer permissions. Please ensure a document for your User ID exists in the 'roles_developer' collection in your Firestore database.`);
+      return;
+    }
+  }, [user, isUserLoading, developerRole, isRoleLoading, roleError, router]);
+
+  if (isUserLoading || isRoleLoading) {
+    return <div className="flex h-screen items-center justify-center bg-slate-100 text-slate-600">Loading Developer Portal...</div>;
+  }
+  
+  if (authError) {
+     return (
+        <div className="flex h-screen items-center justify-center bg-slate-100 p-4">
+            <div className="w-full max-w-md text-center bg-white p-8 rounded-2xl shadow-xl border border-red-200">
+                <AlertTriangle className="mx-auto h-12 w-12 text-red-500" />
+                <h1 className="mt-4 text-2xl font-black text-red-600">Permission Error</h1>
+                <p className="mt-4 text-slate-600 text-sm">{authError}</p>
+                <Button variant="destructive" onClick={() => router.replace('/')} className="mt-6">
+                    Go to Homepage
+                </Button>
+            </div>
+        </div>
+     );
   }
 
-  return <>{children}</>;
+  if (developerRole) {
+    return <>{children}</>;
+  }
+  
+  return <div className="flex h-screen items-center justify-center bg-slate-100 text-slate-600">Verifying permissions...</div>;
 }
 
 
@@ -56,7 +81,6 @@ export default function DeveloperLayout({
     const handleLogout = () => {
         const auth = getAuth();
         signOut(auth).then(() => {
-            // Redirect to home page after logout
             window.location.href = '/';
         });
     };

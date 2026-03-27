@@ -196,7 +196,7 @@ export default function Home() {
       {/* Navigation */}
       <nav className={`fixed top-0 w-full z-[100] transition-all duration-500 ${scrolled ? "glass py-2 border-b-brand-100" : "bg-transparent py-4"}`}>
         <div className="max-w-7xl mx-auto px-6 flex justify-between items-center">
-          <div className="flex items-center gap-3 group cursor-pointer" onClick={() => router.push('/')}>
+          <div className="flex items-center gap-3 group cursor-pointer flex-1" onClick={() => router.push('/')}>
             <div className="w-12 h-12 rounded-xl overflow-hidden flex items-center justify-center shadow-xl shadow-brand-500/10 group-hover:scale-105 transition-all duration-500">
               {logoImage && <Image src={logoImage.imageUrl} alt="Logo" width={200} height={200} className="w-full h-full object-cover" data-ai-hint={logoImage.imageHint} />}
             </div>
@@ -211,45 +211,34 @@ export default function Home() {
           </div>
 
           {/* Desktop Nav */}
-          <div className="hidden lg:flex items-center gap-8">
-            <div className="flex items-center gap-6">
-              <button onClick={() => handlePortalModalOpen('teacher')} className="text-[10px] font-black tracking-widest uppercase text-slate-600 hover:text-brand-600 transition-colors relative group">
-                {t.nav.teachers}
-                <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-brand-600 transition-all group-hover:w-full" />
-              </button>
-              <button onClick={() => handlePortalModalOpen('parent')} className="text-[10px] font-black tracking-widest uppercase text-slate-600 hover:text-brand-600 transition-colors relative group">
-                {t.nav.parents}
-                <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-brand-600 transition-all group-hover:w-full" />
-              </button>
-            </div>
-            
-            <div className="h-5 w-px bg-slate-200" />
-
-            <div className="flex items-center gap-4">
-              {/* Language Switcher */}
-              <button 
-                onClick={toggleLang}
-                className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 text-slate-700 text-[10px] font-black hover:bg-brand-50 hover:text-brand-700 transition-all border border-slate-200 uppercase tracking-widest"
-              >
-                <Globe className="w-3.5 h-3.5" />
-                {lang === 'en' ? 'FR' : 'EN'}
-              </button>
-
-              <button onClick={() => router.push('/register-school')} className="px-5 py-2.5 bg-brand-600 text-white rounded-xl text-[10px] font-black tracking-widest uppercase hover:bg-brand-700 transition-all shadow-lg shadow-brand-500/20 active:scale-95">
-                {t.nav.getStarted}
-              </button>
-            </div>
+          <div className="hidden lg:flex items-center gap-6">
+            <button onClick={() => handlePortalModalOpen('teacher')} className="text-[10px] font-black tracking-widest uppercase text-slate-600 hover:text-brand-600 transition-colors relative group">
+              {t.nav.teachers}
+              <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-brand-600 transition-all group-hover:w-full" />
+            </button>
+            <button onClick={() => handlePortalModalOpen('parent')} className="text-[10px] font-black tracking-widest uppercase text-slate-600 hover:text-brand-600 transition-colors relative group">
+              {t.nav.parents}
+              <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-brand-600 transition-all group-hover:w-full" />
+            </button>
           </div>
-
-          {/* Mobile Toggle */}
-          <div className="flex items-center gap-4 lg:hidden">
+          
+          <div className="flex-1 hidden lg:flex items-center justify-end gap-4">
+            {/* Language Switcher */}
             <button 
               onClick={toggleLang}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 text-slate-700 text-xs font-bold border border-slate-200"
+              className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 text-slate-700 text-[10px] font-black hover:bg-brand-50 hover:text-brand-700 transition-all border border-slate-200 uppercase tracking-widest"
             >
               <Globe className="w-3.5 h-3.5" />
               {lang === 'en' ? 'FR' : 'EN'}
             </button>
+
+            <button onClick={() => router.push('/register-school')} className="px-5 py-2.5 bg-brand-600 text-white rounded-xl text-[10px] font-black tracking-widest uppercase hover:bg-brand-700 transition-all shadow-lg shadow-brand-500/20 active:scale-95">
+              {t.nav.getStarted}
+            </button>
+          </div>
+
+          {/* Mobile Toggle */}
+          <div className="flex items-center gap-4 lg:hidden">
             <button className="p-2 text-slate-600 hover:text-blue-600" onClick={() => setIsMenuOpen(!isMenuOpen)}>
               {isMenuOpen ? <X /> : <Menu />}
             </button>
@@ -266,9 +255,10 @@ export default function Home() {
             exit={{ opacity: 0, y: -20 }}
             className="fixed inset-0 z-[90] bg-white pt-24 px-6 lg:hidden"
           >
-            <div className="flex flex-col gap-6 text-2xl font-bold text-slate-900">
+            <div className="flex flex-col gap-6 text-center text-2xl font-bold text-slate-900">
               <button onClick={() => { handlePortalModalOpen('teacher'); setIsMenuOpen(false); }}>{t.nav.teachers}</button>
               <button onClick={() => { handlePortalModalOpen('parent'); setIsMenuOpen(false); }}>{t.nav.parents}</button>
+              <button onClick={toggleLang} className="text-base mt-4">{lang === 'en' ? 'Passer au Français' : 'Switch to English'}</button>
               <button onClick={() => {router.push('/register-school'); setIsMenuOpen(false);}} className="w-full py-4 rounded-2xl bg-blue-600 text-white mt-4 shadow-lg">
                 {t.nav.getStarted}
               </button>
