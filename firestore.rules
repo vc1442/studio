@@ -191,7 +191,8 @@ service cloud.firestore {
      * @principle Restricts management of the highest privilege level to members of that level.
      */
     match /roles_developer/{developerUid} {
-      allow get, list: if isDeveloper();
+      allow get: if isOwner(developerUid);
+      allow list: if isDeveloper();
       allow create: if isDeveloper();
       allow update, delete: if isExistingDeveloper();
     }
