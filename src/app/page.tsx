@@ -46,7 +46,6 @@ export default function Home() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
   const [lang, setLang] = useState<'en' | 'fr'>('en');
-  const [isDevLoginOpen, setIsDevLoginOpen] = useState(false);
   const [isPortalModalOpen, setIsPortalModalOpen] = useState(false);
   const [portalType, setPortalType] = useState<'teacher' | 'parent' | null>(null);
   const [currentDateString, setCurrentDateString] = useState('');
@@ -734,22 +733,20 @@ export default function Home() {
               Enter the school's alias to proceed to the login page.
             </DialogDescription>
           </DialogHeader>
-          <form onSubmit={handlePortalAccess}>
-            <div className="grid gap-4 py-4">
-              <div className="grid grid-cols-4 items-center gap-4">
-                <Label htmlFor="portal-school-alias" className="text-right">
-                  Alias
-                </Label>
-                <Input
-                  id="portal-school-alias"
-                  value={schoolAlias}
-                  onChange={(e) => setSchoolAlias(e.target.value)}
-                  placeholder="e.g., ghs_buea"
-                  className="col-span-3 uppercase"
-                  autoCapitalize="none"
-                  autoCorrect="off"
-                />
-              </div>
+          <form onSubmit={handlePortalAccess} className="space-y-4">
+            <div>
+              <Label htmlFor="portal-school-alias" className="sr-only">
+                School Alias
+              </Label>
+              <Input
+                id="portal-school-alias"
+                value={schoolAlias}
+                onChange={(e) => setSchoolAlias(e.target.value)}
+                placeholder="e.g., ghs_buea"
+                className="w-full uppercase"
+                autoCapitalize="none"
+                autoCorrect="off"
+              />
             </div>
             <Button type="submit" className="w-full">Go to Portal</Button>
           </form>

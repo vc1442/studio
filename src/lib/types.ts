@@ -13,3 +13,12 @@ export type SchoolRequest = {
   status: 'pending' | 'approved' | 'rejected';
   requestedAt?: Timestamp; // Make optional as it's server-generated
 };
+
+export type School = {
+  id: string;
+  name: string;
+  address: string;
+  logoUrl: string;
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+};
