@@ -1,19 +1,22 @@
 'use client';
 
-import { useUser } from '@/firebase';
+import { useUser, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect } from 'react';
-import { getFirestore, doc } from 'firebase/firestore';
-import { useDoc } from '@/firebase/firestore/use-doc';
+import { doc } from 'firebase/firestore';
 
 function AuthGuard({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
   const searchParams = useSearchParams();
   const schoolAlias = searchParams.get('school');
-  const { firestore } = initializeFirebase();
+  const firestore = useFirestore();
 
-  const adminRoleRef = user ? doc(firestore, 'roles_admin', user.uid) : null;
+  const adminRoleRef = useMemoFirebase(() => {
+    if (!user || !firestore) return null;
+    return doc(firestore, 'roles_admin', user.uid);
+  }, [user, firestore]);
+
   const { data: adminRole, isLoading: isRoleLoading } = useDoc(adminRoleRef);
   
   useEffect(() => {
@@ -41,8 +44,9 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
     }
   }, [user, isUserLoading, adminRole, isRoleLoading, router, schoolAlias]);
 
-  if (isUserLoading || isRoleLoading || !adminRole) {
-    return <div>Loading...</div>; // Or a proper loading spinner
+  // @ts-ignore
+  if (isUserLoading || isRoleLoading || !adminRole || adminRole.schoolAlias !== schoolAlias) {
+    return <div className="flex h-screen items-center justify-center">Loading Admin Portal...</div>;
   }
 
   return <>{children}</>;

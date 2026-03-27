@@ -8,8 +8,8 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { getAuth, signInWithEmailAndPassword } from 'firebase/auth';
-import { initializeFirebase } from '@/firebase';
+import { signInWithEmailAndPassword } from 'firebase/auth';
+import { useFirebase } from '@/firebase';
 
 export default function AdminLoginPage() {
   const [email, setEmail] = useState('');
@@ -19,7 +19,7 @@ export default function AdminLoginPage() {
   const params = useParams();
   const schoolAlias = params.schoolAlias as string;
   const { toast } = useToast();
-  const { auth } = initializeFirebase();
+  const { auth } = useFirebase();
 
   const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();

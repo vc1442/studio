@@ -8,9 +8,9 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { getAuth, createUserWithEmailAndPassword } from 'firebase/auth';
-import { getFirestore, collection, addDoc, serverTimestamp } from 'firebase/firestore';
-import { initializeFirebase } from '@/firebase';
+import { createUserWithEmailAndPassword } from 'firebase/auth';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { useFirebase, FirestorePermissionError, errorEmitter } from '@/firebase';
 import Image from 'next/image';
 
 export default function RegisterSchool() {
@@ -25,7 +25,7 @@ export default function RegisterSchool() {
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
   const { toast } = useToast();
-  const { auth, firestore } = initializeFirebase();
+  const { auth, firestore } = useFirebase();
 
   const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
@@ -37,18 +37,26 @@ export default function RegisterSchool() {
     e.preventDefault();
     setIsLoading(true);
 
+    let user;
     try {
-      // Action A: Create Firebase Auth user
       const userCredential = await createUserWithEmailAndPassword(auth, adminEmail, password);
-      const user = userCredential.user;
-
-      // TODO: Upload logo to Firebase Storage and get URL
-      const schoolLogoUrl = 'https://picsum.photos/seed/school-logo/200';
-
-      // Action B: Create Firestore document in schoolRequests
-      await addDoc(collection(firestore, 'schoolRequests'), {
+      user = userCredential.user;
+    } catch (error: any) {
+      console.error("Auth creation failed:", error);
+      toast({
+        variant: "destructive",
+        title: "Registration Failed",
+        description: error.message || "Could not create administrator account.",
+      });
+      setIsLoading(false);
+      return;
+    }
+    
+    // TODO: Upload logo to Firebase Storage and get URL
+    const schoolLogoUrl = 'https://picsum.photos/seed/school-logo/200';
+    const requestData = {
         schoolName,
-        schoolAlias,
+        schoolAlias: schoolAlias.toLowerCase(),
         schoolAddress,
         schoolLogoUrl,
         adminFullName,
@@ -57,7 +65,10 @@ export default function RegisterSchool() {
         adminUserId: user.uid,
         status: 'pending',
         requestedAt: serverTimestamp(),
-      });
+      };
+
+    try {
+      await addDoc(collection(firestore, 'schoolRequests'), requestData);
       
       toast({
         title: "Registration Submitted",
@@ -65,14 +76,20 @@ export default function RegisterSchool() {
       });
 
       router.push('/');
+    } catch(error) {
+        console.error("Firestore write failed:", error);
+        const permissionError = new FirestorePermissionError({
+            path: 'schoolRequests',
+            operation: 'create',
+            requestResourceData: requestData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
 
-    } catch (error: any) {
-      console.error("Registration failed:", error);
-      toast({
-        variant: "destructive",
-        title: "Registration Failed",
-        description: error.message || "An unknown error occurred.",
-      });
+        toast({
+            variant: "destructive",
+            title: "Registration Failed",
+            description: "Could not save your registration details. Please try again.",
+        });
     } finally {
       setIsLoading(false);
     }

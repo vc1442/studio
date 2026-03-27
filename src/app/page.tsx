@@ -47,6 +47,8 @@ export default function Home() {
   const [scrolled, setScrolled] = useState(false);
   const [lang, setLang] = useState<'en' | 'fr'>('en');
   const [isDevLoginOpen, setIsDevLoginOpen] = useState(false);
+  const [isPortalModalOpen, setIsPortalModalOpen] = useState(false);
+  const [portalType, setPortalType] = useState<'teacher' | 'parent' | null>(null);
   const [currentDateString, setCurrentDateString] = useState('');
   const [currentYear, setCurrentYear] = useState('');
   const [schoolAlias, setSchoolAlias] = useState('');
@@ -83,7 +85,7 @@ export default function Home() {
 
   const handleFingerprintClick = (e: React.MouseEvent) => {
     if (e.detail === 3) {
-      setIsDevLoginOpen(true);
+      router.push('/developer/login');
     }
   };
 
@@ -91,6 +93,18 @@ export default function Home() {
     e.preventDefault();
     if (schoolAlias) {
       router.push(`/school/${schoolAlias.toLowerCase()}`);
+    }
+  };
+
+  const handlePortalModalOpen = (type: 'teacher' | 'parent') => {
+    setPortalType(type);
+    setIsPortalModalOpen(true);
+  };
+  
+  const handlePortalAccess = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (schoolAlias && portalType) {
+      router.push(`/school/${schoolAlias.toLowerCase()}/${portalType}/login`);
     }
   };
 
@@ -183,7 +197,7 @@ export default function Home() {
       {/* Navigation */}
       <nav className={`fixed top-0 w-full z-[100] transition-all duration-500 ${scrolled ? "glass py-2 border-b-brand-100" : "bg-transparent py-4"}`}>
         <div className="max-w-7xl mx-auto px-6 flex justify-between items-center">
-          <div className="flex items-center gap-3 group cursor-pointer">
+          <div className="flex items-center gap-3 group cursor-pointer" onClick={() => router.push('/')}>
             <div className="w-12 h-12 rounded-xl overflow-hidden flex items-center justify-center shadow-xl shadow-brand-500/10 group-hover:scale-105 transition-all duration-500">
               {logoImage && <Image src={logoImage.imageUrl} alt="Logo" width={200} height={200} className="w-full h-full object-cover" data-ai-hint={logoImage.imageHint} />}
             </div>
@@ -200,14 +214,14 @@ export default function Home() {
           {/* Desktop Nav */}
           <div className="hidden lg:flex items-center gap-8">
             <div className="flex items-center gap-6">
-              <a href="#" className="text-[10px] font-black tracking-widest uppercase text-slate-600 hover:text-brand-600 transition-colors relative group">
+              <button onClick={() => handlePortalModalOpen('teacher')} className="text-[10px] font-black tracking-widest uppercase text-slate-600 hover:text-brand-600 transition-colors relative group">
                 {t.nav.teachers}
                 <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-brand-600 transition-all group-hover:w-full" />
-              </a>
-              <a href="#" className="text-[10px] font-black tracking-widest uppercase text-slate-600 hover:text-brand-600 transition-colors relative group">
+              </button>
+              <button onClick={() => handlePortalModalOpen('parent')} className="text-[10px] font-black tracking-widest uppercase text-slate-600 hover:text-brand-600 transition-colors relative group">
                 {t.nav.parents}
                 <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-brand-600 transition-all group-hover:w-full" />
-              </a>
+              </button>
             </div>
             
             <div className="h-5 w-px bg-slate-200" />
@@ -254,8 +268,8 @@ export default function Home() {
             className="fixed inset-0 z-[90] bg-white pt-24 px-6 lg:hidden"
           >
             <div className="flex flex-col gap-6 text-2xl font-bold text-slate-900">
-              <a href="#" onClick={() => setIsMenuOpen(false)}>{t.nav.teachers}</a>
-              <a href="#" onClick={() => setIsMenuOpen(false)}>{t.nav.parents}</a>
+              <button onClick={() => { handlePortalModalOpen('teacher'); setIsMenuOpen(false); }}>{t.nav.teachers}</button>
+              <button onClick={() => { handlePortalModalOpen('parent'); setIsMenuOpen(false); }}>{t.nav.parents}</button>
               <button onClick={() => {router.push('/register-school'); setIsMenuOpen(false);}} className="w-full py-4 rounded-2xl bg-blue-600 text-white mt-4 shadow-lg">
                 {t.nav.getStarted}
               </button>
@@ -452,8 +466,9 @@ export default function Home() {
                 <div className="mt-16 flex items-center gap-6">
                   <div className="flex -space-x-4">
                     {userImages.map((img, i) => (
+                      img && 
                       <div key={i} className="w-12 h-12 rounded-full border-4 border-brand-600 bg-white/20 backdrop-blur-md flex items-center justify-center overflow-hidden">
-                        {img && <Image src={img.imageUrl} alt={`User ${i+1}`} width={100} height={100} className="w-full h-full object-cover" data-ai-hint={img.imageHint} />}
+                        <Image src={img.imageUrl} alt={`User ${i+1}`} width={100} height={100} className="w-full h-full object-cover" data-ai-hint={img.imageHint} />
                       </div>
                     ))}
                   </div>
@@ -711,25 +726,33 @@ export default function Home() {
         </div>
       </footer>
 
-      <Dialog open={isDevLoginOpen} onOpenChange={setIsDevLoginOpen}>
-        <DialogContent className="sm:max-w-[425px]">
+      <Dialog open={isPortalModalOpen} onOpenChange={setIsPortalModalOpen}>
+        <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Developer Access</DialogTitle>
+            <DialogTitle className="capitalize">{portalType} Portal Access</DialogTitle>
             <DialogDescription>
-              Enter your credentials to access the developer portal.
+              Enter the school's alias to proceed to the login page.
             </DialogDescription>
           </DialogHeader>
-          <div className="grid gap-4 py-4">
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="username">Username</Label>
-              <Input id="username" value="dev_admin" className="col-span-3" />
+          <form onSubmit={handlePortalAccess}>
+            <div className="grid gap-4 py-4">
+              <div className="grid grid-cols-4 items-center gap-4">
+                <Label htmlFor="portal-school-alias" className="text-right">
+                  Alias
+                </Label>
+                <Input
+                  id="portal-school-alias"
+                  value={schoolAlias}
+                  onChange={(e) => setSchoolAlias(e.target.value)}
+                  placeholder="e.g., ghs_buea"
+                  className="col-span-3 uppercase"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                />
+              </div>
             </div>
-            <div className="grid grid-cols-4 items-center gap-4">
-              <Label htmlFor="password-dev">Password</Label>
-              <Input id="password-dev" type="password" value="••••••••" className="col-span-3" />
-            </div>
-          </div>
-          <Button type="submit" onClick={() => setIsDevLoginOpen(false)}>Log in</Button>
+            <Button type="submit" className="w-full">Go to Portal</Button>
+          </form>
         </DialogContent>
       </Dialog>
     </div>
