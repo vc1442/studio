@@ -18,6 +18,7 @@ import {
   Twitter,
   Linkedin,
   Fingerprint,
+  LogOut,
 } from "lucide-react";
 import React, { useState, useEffect, useRef } from "react";
 import { translations } from "@/lib/translations";
@@ -29,6 +30,8 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { placeholderImages } from "@/lib/placeholder-images";
 import { useRouter } from "next/navigation";
+import { useUser } from '@/firebase';
+import { getAuth, signOut } from 'firebase/auth';
 
 
 const logoImage = placeholderImages.find(p => p.id === 'logo');
@@ -52,6 +55,7 @@ export default function Home() {
   const [currentYear, setCurrentYear] = useState('');
   const [schoolAlias, setSchoolAlias] = useState('');
   const router = useRouter();
+  const { user } = useUser();
 
 
   const { scrollYProgress } = useScroll();
@@ -65,17 +69,20 @@ export default function Home() {
     const handleScroll = () => setScrolled(window.scrollY > 50);
     window.addEventListener("scroll", handleScroll);
     
-    // Auto-detect language
+    // Auto-detect language only once on initial load
     const userLang = navigator.language;
     if (userLang && userLang.toLowerCase().startsWith('fr')) {
       setLang('fr');
     }
+    
+    return () => window.removeEventListener("scroll", handleScroll);
+  }, []);
 
+  useEffect(() => {
+    // Update date strings whenever the language changes
     const date = new Date();
     setCurrentDateString(date.toLocaleDateString(lang === 'en' ? 'en-US' : 'fr-FR', { month: 'short', day: 'numeric' }));
     setCurrentYear(date.getFullYear().toString());
-
-    return () => window.removeEventListener("scroll", handleScroll);
   }, [lang]);
 
   const t = translations[lang];
@@ -86,6 +93,11 @@ export default function Home() {
     if (e.detail === 3) {
       router.push('/developer/login');
     }
+  };
+  
+  const handleLogout = () => {
+    const auth = getAuth();
+    signOut(auth);
   };
 
   const handleAccessVault = (e: React.FormEvent) => {
@@ -196,45 +208,49 @@ export default function Home() {
       {/* Navigation */}
       <nav className={`fixed top-0 w-full z-[100] transition-all duration-500 ${scrolled ? "glass py-2 border-b-brand-100" : "bg-transparent py-4"}`}>
         <div className="max-w-7xl mx-auto px-6 flex justify-between items-center">
-          <div className="flex items-center gap-3 group cursor-pointer flex-1" onClick={() => router.push('/')}>
-            <div className="w-12 h-12 rounded-xl overflow-hidden flex items-center justify-center shadow-xl shadow-brand-500/10 group-hover:scale-105 transition-all duration-500">
-              {logoImage && <Image src={logoImage.imageUrl} alt="Logo" width={200} height={200} className="w-full h-full object-cover" data-ai-hint={logoImage.imageHint} />}
-            </div>
-            <div className="flex flex-col -gap-1">
-              <span className="text-xl font-black tracking-tighter text-slate-900 leading-none">
-                BlingsMock
-              </span>
-              <span className="text-[8px] font-black tracking-[0.3em] text-brand-600 uppercase leading-none">
-                Digital Vaults
-              </span>
+          {/* Left: Logo */}
+          <div className="flex-1 flex justify-start">
+            <div className="flex items-center gap-3 group cursor-pointer" onClick={() => router.push('/')}>
+              <div className="w-12 h-12 rounded-xl overflow-hidden flex items-center justify-center shadow-xl shadow-brand-500/10 group-hover:scale-105 transition-all duration-500">
+                {logoImage && <Image src={logoImage.imageUrl} alt="Logo" width={200} height={200} className="w-full h-full object-cover" data-ai-hint={logoImage.imageHint} />}
+              </div>
+              <div className="flex flex-col -gap-1">
+                <span className="text-xl font-black tracking-tighter text-slate-900 leading-none">
+                  BlingsMock
+                </span>
+                <span className="text-[8px] font-black tracking-[0.3em] text-brand-600 uppercase leading-none">
+                  Digital Vaults
+                </span>
+              </div>
             </div>
           </div>
 
-          {/* Desktop Nav */}
-          <div className="hidden lg:flex items-center gap-6">
-            <button onClick={() => handlePortalModalOpen('teacher')} className="text-[10px] font-black tracking-widest uppercase text-slate-600 hover:text-brand-600 transition-colors relative group">
-              {t.nav.teachers}
-              <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-brand-600 transition-all group-hover:w-full" />
-            </button>
-            <button onClick={() => handlePortalModalOpen('parent')} className="text-[10px] font-black tracking-widest uppercase text-slate-600 hover:text-brand-600 transition-colors relative group">
-              {t.nav.parents}
-              <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-brand-600 transition-all group-hover:w-full" />
-            </button>
+
+          {/* Center: Desktop Nav */}
+          <div className="hidden lg:flex items-center justify-center gap-4">
+            <Button variant="outline" size="sm" className="font-semibold" onClick={() => handlePortalModalOpen('teacher')}>{lang === 'en' ? 'TEACHER LOGIN' : 'CONNEXION ENSEIGNANT'}</Button>
+            <Button variant="outline" size="sm" className="font-semibold" onClick={() => handlePortalModalOpen('parent')}>{lang === 'en' ? 'PARENT LOGIN' : 'CONNEXION PARENT'}</Button>
+            <Button variant="outline" size="sm" className="font-semibold" onClick={() => router.push('/register-school')}>{lang === 'en' ? 'REGISTER SCHOOL' : 'ENREGISTRER ÉCOLE'}</Button>
           </div>
           
-          <div className="flex-1 hidden lg:flex items-center justify-end gap-4">
-            {/* Language Switcher */}
-            <button 
-              onClick={toggleLang}
-              className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-slate-50 text-slate-700 text-[10px] font-black hover:bg-brand-50 hover:text-brand-700 transition-all border border-slate-200 uppercase tracking-widest"
-            >
-              <Globe className="w-3.5 h-3.5" />
-              {lang === 'en' ? 'FR' : 'EN'}
-            </button>
-
-            <button onClick={() => router.push('/register-school')} className="px-5 py-2.5 bg-brand-600 text-white rounded-xl text-[10px] font-black tracking-widest uppercase hover:bg-brand-700 transition-all shadow-lg shadow-brand-500/20 active:scale-95">
-              {t.nav.getStarted}
-            </button>
+          {/* Right: Auth State & Lang */}
+          <div className="flex-1 hidden lg:flex items-center justify-end gap-3">
+            {user ? (
+                <div className="flex items-center gap-3">
+                    <div className="text-right">
+                        <p className="text-xs font-bold text-slate-800 uppercase">{user.displayName || 'Admin User'}</p>
+                        <p className="text-[9px] font-semibold text-slate-400 uppercase">Authenticated</p>
+                    </div>
+                    <Button variant="ghost" size="icon" className="text-red-500 hover:bg-red-50 hover:text-red-600 w-8 h-8" onClick={handleLogout}>
+                      <LogOut className="w-4 h-4"/>
+                    </Button>
+                </div>
+            ) : (
+              <div className="w-40" /> // Placeholder for alignment
+            )}
+             <Button variant="ghost" size="icon" onClick={toggleLang} className="text-slate-500 hover:bg-slate-100 w-9 h-9">
+              <Globe className="w-5 h-5"/>
+            </Button>
           </div>
 
           {/* Mobile Toggle */}
@@ -255,13 +271,16 @@ export default function Home() {
             exit={{ opacity: 0, y: -20 }}
             className="fixed inset-0 z-[90] bg-white pt-24 px-6 lg:hidden"
           >
-            <div className="flex flex-col gap-6 text-center text-2xl font-bold text-slate-900">
-              <button onClick={() => { handlePortalModalOpen('teacher'); setIsMenuOpen(false); }}>{t.nav.teachers}</button>
-              <button onClick={() => { handlePortalModalOpen('parent'); setIsMenuOpen(false); }}>{t.nav.parents}</button>
+            <div className="flex flex-col gap-6 text-center text-lg font-bold text-slate-900">
+              <button onClick={() => { handlePortalModalOpen('teacher'); setIsMenuOpen(false); }}>{lang === 'en' ? 'Teacher Login' : 'Connexion Enseignant'}</button>
+              <button onClick={() => { handlePortalModalOpen('parent'); setIsMenuOpen(false); }}>{lang === 'en' ? 'Parent Login' : 'Connexion Parent'}</button>
+              <button onClick={() => { router.push('/register-school'); setIsMenuOpen(false); }}>{lang === 'en' ? 'Register School' : 'Enregistrer École'}</button>
               <button onClick={toggleLang} className="text-base mt-4">{lang === 'en' ? 'Passer au Français' : 'Switch to English'}</button>
-              <button onClick={() => {router.push('/register-school'); setIsMenuOpen(false);}} className="w-full py-4 rounded-2xl bg-blue-600 text-white mt-4 shadow-lg">
-                {t.nav.getStarted}
-              </button>
+              {user && (
+                 <button onClick={handleLogout} className="w-full py-3 rounded-2xl bg-red-600 text-white mt-4 shadow-lg">
+                    {lang === 'en' ? 'Logout' : 'Déconnexion'}
+                  </button>
+              )}
             </div>
           </motion.div>
         )}
