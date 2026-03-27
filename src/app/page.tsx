@@ -90,7 +90,7 @@ export default function Home() {
   const toggleLang = () => setLang(prev => prev === 'en' ? 'fr' : 'en');
 
   const handleFingerprintClick = (e: React.MouseEvent) => {
-    if (e.detail === 3) {
+    if (e.detail === 4) {
       router.push('/developer/login');
     }
   };
@@ -207,9 +207,9 @@ export default function Home() {
 
       {/* Navigation */}
       <nav className={`fixed top-0 w-full z-[100] transition-all duration-500 ${scrolled ? "glass py-2 border-b-brand-100" : "bg-transparent py-4"}`}>
-        <div className="max-w-7xl mx-auto px-6 flex justify-between items-center">
+        <div className="max-w-7xl mx-auto px-6 flex justify-between items-center relative">
           {/* Left: Logo */}
-          <div className="flex-1 flex justify-start">
+          <div>
             <div className="flex items-center gap-3 group cursor-pointer" onClick={() => router.push('/')}>
               <div className="w-12 h-12 rounded-xl overflow-hidden flex items-center justify-center shadow-xl shadow-brand-500/10 group-hover:scale-105 transition-all duration-500">
                 {logoImage && <Image src={logoImage.imageUrl} alt="Logo" width={200} height={200} className="w-full h-full object-cover" data-ai-hint={logoImage.imageHint} />}
@@ -225,16 +225,15 @@ export default function Home() {
             </div>
           </div>
 
-
-          {/* Center: Desktop Nav */}
-          <div className="hidden lg:flex items-center justify-center gap-4">
-            <Button variant="outline" size="sm" className="font-semibold" onClick={() => handlePortalModalOpen('teacher')}>{lang === 'en' ? 'TEACHER LOGIN' : 'CONNEXION ENSEIGNANT'}</Button>
-            <Button variant="outline" size="sm" className="font-semibold" onClick={() => handlePortalModalOpen('parent')}>{lang === 'en' ? 'PARENT LOGIN' : 'CONNEXION PARENT'}</Button>
+          {/* Center: Desktop Nav (Absolutely Centered) */}
+          <div className="hidden lg:flex absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-4">
+            <Button variant="outline" size="sm" className="font-semibold" onClick={() => handlePortalModalOpen('teacher')}>{t.nav.teachers}</Button>
+            <Button variant="outline" size="sm" className="font-semibold" onClick={() => handlePortalModalOpen('parent')}>{t.nav.parents}</Button>
             <Button variant="outline" size="sm" className="font-semibold" onClick={() => router.push('/register-school')}>{lang === 'en' ? 'REGISTER SCHOOL' : 'ENREGISTRER ÉCOLE'}</Button>
           </div>
           
           {/* Right: Auth State & Lang */}
-          <div className="flex-1 hidden lg:flex items-center justify-end gap-3">
+          <div className="hidden lg:flex items-center justify-end gap-3">
             {user ? (
                 <div className="flex items-center gap-3">
                     <div className="text-right">
@@ -246,7 +245,7 @@ export default function Home() {
                     </Button>
                 </div>
             ) : (
-              <div className="w-40" /> // Placeholder for alignment
+              <div className="w-40" /> // Placeholder to balance the header
             )}
              <Button variant="ghost" size="icon" onClick={toggleLang} className="text-slate-500 hover:bg-slate-100 w-9 h-9">
               <Globe className="w-5 h-5"/>
@@ -272,8 +271,8 @@ export default function Home() {
             className="fixed inset-0 z-[90] bg-white pt-24 px-6 lg:hidden"
           >
             <div className="flex flex-col gap-6 text-center text-lg font-bold text-slate-900">
-              <button onClick={() => { handlePortalModalOpen('teacher'); setIsMenuOpen(false); }}>{lang === 'en' ? 'Teacher Login' : 'Connexion Enseignant'}</button>
-              <button onClick={() => { handlePortalModalOpen('parent'); setIsMenuOpen(false); }}>{lang === 'en' ? 'Parent Login' : 'Connexion Parent'}</button>
+              <button onClick={() => { handlePortalModalOpen('teacher'); setIsMenuOpen(false); }}>{t.nav.teachers}</button>
+              <button onClick={() => { handlePortalModalOpen('parent'); setIsMenuOpen(false); }}>{t.nav.parents}</button>
               <button onClick={() => { router.push('/register-school'); setIsMenuOpen(false); }}>{lang === 'en' ? 'Register School' : 'Enregistrer École'}</button>
               <button onClick={toggleLang} className="text-base mt-4">{lang === 'en' ? 'Passer au Français' : 'Switch to English'}</button>
               {user && (

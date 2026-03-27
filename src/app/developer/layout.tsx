@@ -40,7 +40,8 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
     }
 
     if (!developerRole) {
-      setAuthError(`Access Denied: Your account lacks developer permissions. Please ensure a document for your User ID exists in the 'roles_developer' collection in your Firestore database.`);
+      const detailedError = `Access Denied. Your account lacks developer permissions. The app is checking for a document at the path: /roles_developer/${user.uid}. Please ensure this exact document ID exists in your 'roles_developer' collection in Firestore.`;
+      setAuthError(detailedError);
       return;
     }
   }, [user, isUserLoading, developerRole, isRoleLoading, roleError, router]);
