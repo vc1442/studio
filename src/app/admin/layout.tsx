@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { doc } from 'firebase/firestore';
 import Image from 'next/image';
 import { SidebarProvider, Sidebar, SidebarTrigger, SidebarHeader, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarFooter } from '@/components/ui/sidebar';
-import { LayoutDashboard, Users, UserPlus, FilePenLine, Monitor, Sheet, FileText, Contact, Scaling, Settings, LogOut, Menu } from 'lucide-react';
+import { LayoutDashboard, Users, UserPlus, FilePenLine, Monitor, Sheet, FileText, Contact, Scaling, Settings, LogOut, Menu, BookOpen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { getAuth, signOut } from 'firebase/auth';
 import type { School } from '@/lib/types';
@@ -20,6 +20,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { AdminProvider } from '@/context/AdminContext';
 
 
 function AuthGuard({ children, setSchool }: { children: React.ReactNode, setSchool: (school: School | null) => void }) {
@@ -38,9 +39,12 @@ function AuthGuard({ children, setSchool }: { children: React.ReactNode, setScho
 
   // Fetch School Data
   const schoolRef = useMemoFirebase(() => {
-    if (!schoolAlias || !firestore) return null;
-    return doc(firestore, 'schools', schoolAlias);
-  }, [schoolAlias, firestore]);
+    // We now fetch based on the role, not the URL directly, for security
+    // @ts-ignore
+    const roleSchoolAlias = adminRole?.schoolAlias;
+    if (!roleSchoolAlias || !firestore) return null;
+    return doc(firestore, 'schools', roleSchoolAlias);
+  }, [adminRole, firestore]);
   const { data: schoolData, isLoading: isSchoolLoading } = useDoc<School>(schoolRef);
 
   useEffect(() => {
@@ -52,17 +56,23 @@ function AuthGuard({ children, setSchool }: { children: React.ReactNode, setScho
       router.replace(path);
       return;
     }
-
+    
     // @ts-ignore
-    const isAdmin = adminRole && adminRole.schoolAlias === schoolAlias;
-    if (!isAdmin) {
-      console.warn("Access denied. User is not an admin for this school.");
-      router.replace('/');
+    const userIsAdminForSchool = adminRole && adminRole.schoolAlias === schoolAlias;
+    if (!userIsAdminForSchool) {
+      console.warn("Access denied. User is not an admin for this school or role mismatch.");
+      // Maybe sign out and redirect to a generic error page or home
+      signOut(getAuth()).finally(() => router.replace('/'));
       return;
     }
     
-    // @ts-ignore
-    setSchool(schoolData);
+    if (schoolData) {
+      // @ts-ignore
+      setSchool(schoolData);
+    } else {
+       console.warn("Could not load school data for alias:", schoolAlias);
+       router.replace('/');
+    }
 
   }, [user, isUserLoading, adminRole, isRoleLoading, schoolData, isSchoolLoading, router, schoolAlias, setSchool]);
 
@@ -93,12 +103,13 @@ export default function AdminLayout({
   const handleLogout = () => {
     const auth = getAuth();
     signOut(auth).then(() => {
-      window.location.href = `/school/${schoolAlias}`;
+      // Redirect to the school's landing page, not the generic one.
+      window.location.href = schoolAlias ? `/school/${schoolAlias}` : '/';
     });
   };
 
   const isActive = (href: string) => {
-    const currentPath = pathname + '?' + searchParams.toString();
+    const currentPath = pathname + (searchParams.toString() ? '?' + searchParams.toString() : '');
     return currentPath === href;
   };
   
@@ -111,88 +122,91 @@ export default function AdminLayout({
     { href: `/admin/alevel-broadsheet?school=${schoolAlias}`, icon: Sheet, label: 'A-Level Broadsheet' },
     { href: `/admin/individual-reports?school=${schoolAlias}`, icon: FileText, label: 'Individual Reports' },
     { href: `/admin/manage-parents?school=${schoolAlias}`, icon: Contact, label: 'Manage Parents' },
+    { href: `/admin/career-encyclopedia?school=${schoolAlias}`, icon: BookOpen, label: 'Career Encyclopedia'},
     { href: `/admin/grade-boundaries?school=${schoolAlias}`, icon: Scaling, label: 'Grade Boundaries' },
     { href: `/admin/settings?school=${schoolAlias}`, icon: Settings, label: 'Settings' },
   ];
 
   return (
     <AuthGuard setSchool={setSchool}>
-      <SidebarProvider>
-        <div className="flex min-h-screen bg-slate-50">
-          <Sidebar>
-            <SidebarHeader>
-              <div className="flex items-center gap-3 p-3">
-                  {school?.logoUrl && <Image src={school.logoUrl} alt={`${school.name} Logo`} width={40} height={40} className="rounded-lg object-cover" />}
-                  <div className="flex flex-col">
-                    <h2 className="text-sm font-bold text-slate-800 leading-tight">{school?.name}</h2>
-                    <p className="text-xs text-slate-500">Admin Portal</p>
-                  </div>
-              </div>
-            </SidebarHeader>
-            <SidebarContent>
-              <SidebarMenu>
-                {menuItems.map(item => (
-                  <SidebarMenuItem key={item.href}>
-                    <SidebarMenuButton 
-                      onClick={() => router.push(item.href)}
-                      isActive={isActive(item.href)} 
-                      tooltip={item.label}
-                    >
-                      <item.icon className="w-4 h-4" />
-                      <span>{item.label}</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                ))}
-              </SidebarMenu>
-            </SidebarContent>
-             <SidebarFooter>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" className="flex items-center justify-start gap-3 w-full p-3 h-auto">
-                       <Avatar className="h-9 w-9">
-                          {user?.photoURL && <AvatarImage src={user.photoURL} alt="User avatar" />}
-                          <AvatarFallback>{user?.email?.[0].toUpperCase()}</AvatarFallback>
-                        </Avatar>
-                        <div className="text-left group-data-[collapsible=icon]:hidden">
-                            <p className="text-sm font-medium truncate">{user?.displayName || user?.email}</p>
-                            <p className="text-xs text-muted-foreground">Administrator</p>
-                        </div>
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent className="w-56" align="end" forceMount>
-                    <DropdownMenuLabel className="font-normal">
-                      <div className="flex flex-col space-y-1">
-                        <p className="text-sm font-medium leading-none">{user?.displayName || 'Admin'}</p>
-                        <p className="text-xs leading-none text-muted-foreground">
-                          {user?.email}
-                        </p>
-                      </div>
-                    </DropdownMenuLabel>
-                    <DropdownMenuSeparator />
-                    <DropdownMenuItem onClick={handleLogout}>
-                      <LogOut className="mr-2 h-4 w-4" />
-                      <span>Log out</span>
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-            </SidebarFooter>
-          </Sidebar>
-          
-          <main className="flex-1">
-             <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b bg-white/80 backdrop-blur-lg px-4 sm:static sm:h-auto sm:border-0 sm:bg-transparent sm:px-6 py-4">
-                <SidebarTrigger className="md:hidden">
-                    <Menu className="h-5 w-5" />
-                </SidebarTrigger>
-                <div className="flex-1">
-                    {/* Header content can go here if needed */}
+      <AdminProvider school={school}>
+        <SidebarProvider>
+          <div className="flex min-h-screen bg-slate-50">
+            <Sidebar>
+              <SidebarHeader>
+                <div className="flex items-center gap-3 p-3">
+                    {school?.logoUrl && <Image src={school.logoUrl} alt={`${school.name} Logo`} width={40} height={40} className="rounded-lg object-cover" />}
+                    <div className="flex flex-col">
+                      <h2 className="text-sm font-bold text-slate-800 leading-tight">{school?.name}</h2>
+                      <p className="text-xs text-slate-500">Admin Portal</p>
+                    </div>
                 </div>
-            </header>
-            <div className="p-4 sm:p-6">
-                {children}
-            </div>
-          </main>
-        </div>
-      </SidebarProvider>
+              </SidebarHeader>
+              <SidebarContent>
+                <SidebarMenu>
+                  {menuItems.map(item => (
+                    <SidebarMenuItem key={item.href}>
+                      <SidebarMenuButton 
+                        onClick={() => router.push(item.href)}
+                        isActive={isActive(item.href)} 
+                        tooltip={item.label}
+                      >
+                        <item.icon className="w-4 h-4" />
+                        <span>{item.label}</span>
+                      </SidebarMenuButton>
+                    </SidebarMenuItem>
+                  ))}
+                </SidebarMenu>
+              </SidebarContent>
+              <SidebarFooter>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button variant="ghost" className="flex items-center justify-start gap-3 w-full p-3 h-auto">
+                        <Avatar className="h-9 w-9">
+                            {user?.photoURL && <AvatarImage src={user.photoURL} alt="User avatar" />}
+                            <AvatarFallback>{user?.email?.[0].toUpperCase()}</AvatarFallback>
+                          </Avatar>
+                          <div className="text-left group-data-[collapsible=icon]:hidden">
+                              <p className="text-sm font-medium truncate">{user?.displayName || user?.email}</p>
+                              <p className="text-xs text-muted-foreground">Administrator</p>
+                          </div>
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent className="w-56" align="end" forceMount>
+                      <DropdownMenuLabel className="font-normal">
+                        <div className="flex flex-col space-y-1">
+                          <p className="text-sm font-medium leading-none">{user?.displayName || 'Admin'}</p>
+                          <p className="text-xs leading-none text-muted-foreground">
+                            {user?.email}
+                          </p>
+                        </div>
+                      </DropdownMenuLabel>
+                      <DropdownMenuSeparator />
+                      <DropdownMenuItem onClick={handleLogout}>
+                        <LogOut className="mr-2 h-4 w-4" />
+                        <span>Log out</span>
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+              </SidebarFooter>
+            </Sidebar>
+            
+            <main className="flex-1">
+              <header className="sticky top-0 z-10 flex h-14 items-center gap-4 border-b bg-white/80 backdrop-blur-lg px-4 sm:static sm:h-auto sm:border-0 sm:bg-transparent sm:px-6 py-4">
+                  <SidebarTrigger className="md:hidden">
+                      <Menu className="h-5 w-5" />
+                  </SidebarTrigger>
+                  <div className="flex-1">
+                      {/* Header content can go here if needed */}
+                  </div>
+              </header>
+              <div className="p-4 sm:p-6">
+                  {children}
+              </div>
+            </main>
+          </div>
+        </SidebarProvider>
+      </AdminProvider>
     </AuthGuard>
   )
 }

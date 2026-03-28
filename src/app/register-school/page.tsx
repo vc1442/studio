@@ -31,6 +31,14 @@ export default function RegisterSchool() {
   const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
       const file = e.target.files[0];
+      if (file.size > 2 * 1024 * 1024) { // 2MB limit
+        toast({
+          variant: "destructive",
+          title: "File Too Large",
+          description: "Please upload a logo smaller than 2MB.",
+        });
+        return;
+      }
       setSchoolLogoFile(file);
       const reader = new FileReader();
       reader.onloadend = () => {
@@ -149,7 +157,7 @@ export default function RegisterSchool() {
               <label htmlFor="schoolLogo" className="flex-1 cursor-pointer">
                 <div className="border-2 border-dashed border-slate-300 rounded-lg p-4 text-center hover:bg-slate-50">
                   <Upload className="mx-auto w-8 h-8 text-slate-400 mb-2" />
-                  <span className="text-sm text-slate-500">{schoolLogoFile ? schoolLogoFile.name : 'Click to upload a logo'}</span>
+                  <span className="text-sm text-slate-500">{schoolLogoFile ? schoolLogoFile.name : 'Click to upload a logo (<2MB)'}</span>
                 </div>
                 <Input id="schoolLogo" type="file" onChange={handleLogoChange} className="hidden" accept="image/*" />
               </label>

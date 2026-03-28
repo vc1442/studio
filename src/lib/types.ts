@@ -5,7 +5,7 @@ export type SchoolRequest = {
   schoolName: string;
   schoolAlias: string;
   schoolAddress: string;
-  schoolLogoUrl: string;
+  schoolLogoUrl: string; // Should be base64 string
   adminFullName: string;
   adminEmail: string;
   adminPhoneNumber: string;
@@ -15,10 +15,10 @@ export type SchoolRequest = {
 };
 
 export type School = {
-  id: string;
+  id: string; // The alias
   name: string;
   address: string;
-  logoUrl: string;
+  logoUrl: string; // Can be a base64 data URL
   createdAt: Timestamp;
   updatedAt: Timestamp;
 };
@@ -60,5 +60,7 @@ export type StudentWithMarks = {
   totalScore?: number;
   averageScore?: number;
   rank?: number;
+  totalPoints?: number;
+  gradeCounts?: Record<string, number>;
   pass?: boolean;
 };

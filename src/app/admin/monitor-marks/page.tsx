@@ -4,6 +4,8 @@ import { DataGridA3 } from "@/components/ui/DataGridA3";
 import { olevelSubjects } from "@/lib/subjects";
 import { StudentWithMarks } from "@/lib/types";
 import { Button } from "@/components/ui/button";
+import { useAdmin } from "@/context/AdminContext";
+import { Skeleton } from "@/components/ui/skeleton";
 
 const dummyStudents: StudentWithMarks[] = [
   {
@@ -55,12 +57,22 @@ const subjectsForMonitoring = olevelSubjects.slice(0, 8).map((sub, index) => {
 
 
 export default function MonitorMarksPage() {
+  const { school } = useAdmin();
   const [lockedSubjects, setLockedSubjects] = useState<Record<string, boolean>>({});
 
   const handleLockSubject = (subjectCode: string, isLocked: boolean) => {
     // In a real app, this would trigger a Firestore write to the `examLocks` collection.
     setLockedSubjects(prev => ({...prev, [subjectCode]: isLocked}));
     console.log(`Subject ${subjectCode} is now ${isLocked ? 'locked' : 'unlocked'}`);
+  }
+
+  if (!school) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-10 w-1/3" />
+        <Skeleton className="w-full h-[500px]" />
+      </div>
+    );
   }
 
   return (
@@ -78,10 +90,10 @@ export default function MonitorMarksPage() {
         subjects={subjectsForMonitoring}
         onLockSubject={handleLockSubject}
         lockedSubjects={lockedSubjects}
-        schoolName="Government High School, Buea"
+        schoolName={school.name}
         examTitle="GCE Mock Examination 2024"
-        schoolAddress="Buea, SWR"
-        schoolLogo="/logo.png"
+        schoolAddress={school.address}
+        schoolLogo={school.logoUrl}
       />
     </div>
   );

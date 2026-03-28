@@ -4,7 +4,10 @@ import { DataGridA3 } from "@/components/ui/DataGridA3";
 import { olevelSubjects } from "@/lib/subjects";
 import { StudentWithMarks } from "@/lib/types";
 import { Button } from "@/components/ui/button";
+import { useAdmin } from "@/context/AdminContext";
+import { Skeleton } from "@/components/ui/skeleton";
 
+// Extended dummy data for a more realistic broadsheet
 const dummyStudents: StudentWithMarks[] = [
   {
     id: '1',
@@ -12,14 +15,10 @@ const dummyStudents: StudentWithMarks[] = [
     studentIdentifier: 'GHSB/S/23/001',
     gender: 'Male',
     marks: {
-      '0570': { score: 85, grade: 'A' },
-      '0580': { score: 92, grade: 'A' },
-      '0515': { score: 78, grade: 'B' },
-      '0530': { score: 65, grade: 'C' },
-      '0550': { score: 71, grade: 'B' },
-      '0510': { score: 55, grade: 'D' },
-      '0545': { score: 48, grade: 'E' },
-      '0560': { score: 88, grade: 'A' },
+      '0570': { score: 85, grade: 'A' }, '0580': { score: 92, grade: 'A' }, '0515': { score: 78, grade: 'B' },
+      '0530': { score: 65, grade: 'C' }, '0550': { score: 71, grade: 'B' }, '0510': { score: 55, grade: 'D' },
+      '0545': { score: 48, grade: 'E' }, '0560': { score: 88, grade: 'A' }, '0525': { score: 76, grade: 'B' },
+      '0595': { score: 81, grade: 'A' }, '0505': { score: 68, grade: 'C' },
     }
   },
   {
@@ -28,14 +27,10 @@ const dummyStudents: StudentWithMarks[] = [
     studentIdentifier: 'GHSB/S/23/002',
     gender: 'Female',
     marks: {
-      '0570': { score: 95, grade: 'A' },
-      '0580': { score: 88, grade: 'A' },
-      '0515': { score: 81, grade: 'A' },
-      '0530': { score: 72, grade: 'B' },
-      '0550': { score: 68, grade: 'C' },
-      '0510': { score: 75, grade: 'B' },
-      '0545': { score: 82, grade: 'A' },
-      '0560': { score: 90, grade: 'A' },
+      '0570': { score: 95, grade: 'A' }, '0580': { score: 88, grade: 'A' }, '0515': { score: 81, grade: 'A' },
+      '0530': { score: 72, grade: 'B' }, '0550': { score: 68, grade: 'C' }, '0510': { score: 75, grade: 'B' },
+      '0545': { score: 82, grade: 'A' }, '0560': { score: 90, grade: 'A' }, '0525': { score: 88, grade: 'A' },
+      '0595': { score: 93, grade: 'A' }, '0535': { score: 79, grade: 'B' },
     }
   },
   {
@@ -44,19 +39,28 @@ const dummyStudents: StudentWithMarks[] = [
     studentIdentifier: 'GHSB/S/23/003',
     gender: 'Male',
     marks: {
-      '0570': { score: 45, grade: 'E' },
-      '0580': { score: 38, grade: 'F' },
-      '0515': { score: 51, grade: 'D' },
-      '0530': { score: 60, grade: 'C' },
-      '0550': { score: 62, grade: 'C' },
-      '0510': { score: 49, grade: 'E' },
-      '0545': { score: 55, grade: 'D' },
-      '0560': { score: 70, grade: 'B' },
+      '0570': { score: 45, grade: 'E' }, '0580': { score: 38, grade: 'F' }, '0515': { score: 51, grade: 'D' },
+      '0530': { score: 60, grade: 'C' }, '0550': { score: 62, grade: 'C' }, '0510': { score: 49, grade: 'E' },
+      '0545': { score: 55, grade: 'D' }, '0560': { score: 70, grade: 'B' }, '0520': { score: 58, grade: 'D' },
     }
   },
 ];
 
 export default function OLevelBroadsheetPage() {
+  const { school } = useAdmin();
+
+  if (!school) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <Skeleton className="h-10 w-1/3" />
+          <Skeleton className="h-10 w-24" />
+        </div>
+        <Skeleton className="w-full h-[500px]" />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between no-print">
@@ -69,11 +73,11 @@ export default function OLevelBroadsheetPage() {
       <DataGridA3
         mode="broadsheet"
         students={dummyStudents}
-        subjects={olevelSubjects.slice(0, 8)} // Using first 8 subjects for demo
-        schoolName="Government High School, Buea"
+        subjects={olevelSubjects}
+        schoolName={school.name}
         examTitle="O-Level Mock Examination 2024"
-        schoolAddress="Buea, SWR"
-        schoolLogo="/logo.png" // Replace with dynamic logo from context
+        schoolAddress={school.address}
+        schoolLogo={school.logoUrl}
       />
     </div>
   );

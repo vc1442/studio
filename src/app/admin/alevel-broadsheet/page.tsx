@@ -4,6 +4,8 @@ import { DataGridA3 } from "@/components/ui/DataGridA3";
 import { alevelSubjects } from "@/lib/subjects";
 import { StudentWithMarks } from "@/lib/types";
 import { Button } from "@/components/ui/button";
+import { useAdmin } from "@/context/AdminContext";
+import { Skeleton } from "@/components/ui/skeleton";
 
 // Using A-Level specific data
 const dummyStudents: StudentWithMarks[] = [
@@ -17,6 +19,7 @@ const dummyStudents: StudentWithMarks[] = [
       '0715': { score: 92, grade: 'A' }, // CHEM
       '0765': { score: 78, grade: 'B' }, // PMM
       '0775': { score: 85, grade: 'A' }, // F.MATH
+      '0795': { score: 70, grade: 'B' }, // C.SC
     }
   },
   {
@@ -29,11 +32,26 @@ const dummyStudents: StudentWithMarks[] = [
       '0760': { score: 88, grade: 'A' }, // HIST
       '0745': { score: 81, grade: 'A' }, // FRE
       '0790': { score: 72, grade: 'B' }, // PHILO
+      '0725': { score: 68, grade: 'C' }, // ECO
     }
   },
 ];
 
 export default function ALevelBroadsheetPage() {
+  const { school } = useAdmin();
+
+  if (!school) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <Skeleton className="h-10 w-1/3" />
+          <Skeleton className="h-10 w-24" />
+        </div>
+        <Skeleton className="w-full h-[500px]" />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
        <div className="flex items-center justify-between no-print">
@@ -46,11 +64,11 @@ export default function ALevelBroadsheetPage() {
       <DataGridA3
         mode="broadsheet"
         students={dummyStudents}
-        subjects={alevelSubjects.filter(s => ['0780', '0715', '0765', '0775', '0735', '0760', '0745', '0790'].includes(s.code))}
-        schoolName="Government High School, Buea"
+        subjects={alevelSubjects}
+        schoolName={school.name}
         examTitle="A-Level Mock Examination 2024"
-        schoolAddress="Buea, SWR"
-        schoolLogo="/logo.png" // Replace with dynamic logo from context
+        schoolAddress={school.address}
+        schoolLogo={school.logoUrl}
       />
     </div>
   );
