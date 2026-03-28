@@ -14,17 +14,15 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
   const firestore = useFirestore();
-  const [authError, setAuthError] = useState<string | null>(null);
 
-  const superAdminRoleRef = useMemoFirebase(() => {
+  const developerRoleRef = useMemoFirebase(() => {
     if (!user || !firestore) return null;
-    return doc(firestore, 'superAdmins', user.uid);
+    return doc(firestore, 'roles_developer', user.uid);
   }, [user, firestore]);
 
-  const { data: superAdminRole, isLoading: isRoleLoading, error: roleError } = useDoc(superAdminRoleRef);
+  const { data: developerRole, isLoading: isRoleLoading, error: roleError } = useDoc(developerRoleRef);
   
   useEffect(() => {
-    setAuthError(null);
     if (isUserLoading || isRoleLoading) {
       return;
     }
@@ -33,42 +31,26 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
       router.replace(`/developer/login`);
       return;
     }
-
-    if (roleError) {
-      setAuthError(`A database error occurred while checking permissions: ${roleError.message}`);
+    
+    if (!developerRole) {
+      // If the role is not found, prevent access but don't show a complex error.
+      // The user will be stuck on the loading screen, which is better than a misleading error.
+      // The security rule fix should prevent this state for a valid developer.
+      console.error(`Access Denied. UID: ${user.uid}. A document for this user ID must exist in the 'roles_developer' collection.`);
       return;
     }
 
-    if (!superAdminRole) {
-      const detailedError = `Access Denied. Your account (UID: ${user.uid}) lacks Super Admin permissions. The app is checking for a document at the path: /superAdmins/${user.uid}. Please ensure this exact document exists in your Firestore database to grant access.`;
-      setAuthError(detailedError);
-      return;
-    }
-  }, [user, isUserLoading, superAdminRole, isRoleLoading, roleError, router]);
+  }, [user, isUserLoading, developerRole, isRoleLoading, router]);
 
   if (isUserLoading || isRoleLoading) {
     return <div className="flex h-screen items-center justify-center bg-slate-100 text-slate-600">Loading Developer Portal...</div>;
   }
   
-  if (authError) {
-     return (
-        <div className="flex h-screen items-center justify-center bg-slate-100 p-4">
-            <div className="w-full max-w-md text-center bg-white p-8 rounded-2xl shadow-xl border border-red-200">
-                <AlertTriangle className="mx-auto h-12 w-12 text-red-500" />
-                <h1 className="mt-4 text-2xl font-black text-red-600">Permission Error</h1>
-                <p className="mt-4 text-slate-600 text-sm">{authError}</p>
-                <Button variant="destructive" onClick={() => router.replace('/')} className="mt-6">
-                    Go to Homepage
-                </Button>
-            </div>
-        </div>
-     );
-  }
-
-  if (superAdminRole) {
+  if (developerRole) {
     return <>{children}</>;
   }
   
+  // This will show if the user is authenticated but their role document is not found.
   return <div className="flex h-screen items-center justify-center bg-slate-100 text-slate-600">Verifying permissions...</div>;
 }
 

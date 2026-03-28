@@ -226,9 +226,9 @@ export default function Home() {
 
           {/* Center: Desktop Nav */}
           <div className="hidden lg:flex flex-1 justify-center items-center gap-4">
-            <Button variant="ghost" size="sm" className="font-semibold" onClick={() => handlePortalModalOpen('teacher')}>{t.nav.teachers}</Button>
-            <Button variant="ghost" size="sm" className="font-semibold" onClick={() => handlePortalModalOpen('parent')}>{t.nav.parents}</Button>
-            <Button variant="outline" size="sm" className="font-semibold rounded-full" onClick={() => router.push('/register-school')}>{lang === 'en' ? 'REGISTER SCHOOL' : 'ENREGISTRER ÉCOLE'}</Button>
+            <Button variant="ghost" size="sm" className="font-semibold" onClick={() => handlePortalModalOpen('teacher')}>Teacher</Button>
+            <Button variant="ghost" size="sm" className="font-semibold" onClick={() => handlePortalModalOpen('parent')}>Parent</Button>
+            <Button variant="outline" size="sm" className="font-semibold rounded-full" onClick={() => router.push('/register-school')}>Register School</Button>
           </div>
           
           {/* Right: Auth State & Lang */}
@@ -268,9 +268,7 @@ export default function Home() {
             className="fixed inset-0 z-[90] bg-white pt-24 px-6 lg:hidden"
           >
             <div className="flex flex-col gap-6 text-center text-lg font-bold text-slate-900">
-              <button onClick={() => { handlePortalModalOpen('teacher'); setIsMenuOpen(false); }}>{t.nav.teachers}</button>
-              <button onClick={() => { handlePortalModalOpen('parent'); setIsMenuOpen(false); }}>{t.nav.parents}</button>
-              <button onClick={() => { router.push('/register-school'); setIsMenuOpen(false); }}>{lang === 'en' ? 'Register School' : 'Enregistrer École'}</button>
+              <button onClick={() => { router.push('/register-school'); setIsMenuOpen(false); }}>Register School</button>
               <button onClick={toggleLang} className="text-base mt-4">{lang === 'en' ? 'Passer au Français' : 'Switch to English'}</button>
               {user && (
                  <button onClick={handleLogout} className="w-full py-3 rounded-2xl bg-red-600 text-white mt-4 shadow-lg">

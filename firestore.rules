@@ -3,41 +3,29 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Helper Functions
     function isSignedIn() {
       return request.auth != null;
     }
 
-    function isSuperAdmin() {
-      return isSignedIn() && exists(/databases/$(database)/documents/superAdmins/$(request.auth.uid));
+    function isDeveloper() {
+      return isSignedIn() && exists(/databases/$(database)/documents/roles_developer/$(request.auth.uid));
     }
-    
-    // According to the kit, any authenticated user can read/write these global collections.
-    match /teachers/{id} { allow read, write: if isSignedIn(); }
-    match /students/{id} { allow read, write: if isSignedIn(); }
-    match /marks/{id}    { allow read, write: if isSignedIn(); }
 
-    // School requests can be created by any signed-in user.
-    // SuperAdmins can read, update, and delete them.
     match /schoolRequests/{schoolRequestId} {
-      allow get: if isSuperAdmin();
-      allow list: if isSuperAdmin();
       allow create: if isSignedIn();
-      allow update, delete: if isSuperAdmin();
+      allow read, update, delete: if isDeveloper();
     }
     
-    // SuperAdmins collection is only readable by the user themselves (to verify their role)
-    // and fully managed by other SuperAdmins.
-    match /superAdmins/{userId} {
-      allow get: if request.auth.uid == userId || isSuperAdmin();
-      allow list, create, update, delete: if isSuperAdmin();
+    match /roles_developer/{userId} {
+      // A user can read their own developer role document.
+      // Only other developers can list, create, update, or delete roles.
+      allow get: if isSignedIn() && request.auth.uid == userId;
+      allow list, create, update, delete: if isDeveloper();
     }
     
-    // All other collections from the original structure are now managed by SuperAdmins
-    // or through the more open global rules above. This section provides a catch-all
-    // for admin-only management of other data structures.
+    // Fallback for any other path not explicitly defined
     match /{document=**} {
-      allow read, write: if isSuperAdmin();
+      allow read, write: if isDeveloper();
     }
   }
 }
