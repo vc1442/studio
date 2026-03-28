@@ -31,8 +31,10 @@ import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
 import { placeholderImages } from "@/lib/placeholder-images";
 import { useRouter } from "next/navigation";
-import { useUser } from '@/firebase';
+import { useUser, useFirebase } from '@/firebase';
 import { getAuth, signOut } from 'firebase/auth';
+import { doc, getDoc } from "firebase/firestore";
+import { useToast } from "@/hooks/use-toast";
 
 
 const logoImage = placeholderImages.find(p => p.id === 'logo');
@@ -55,8 +57,10 @@ export default function Home() {
   const [currentDateString, setCurrentDateString] = useState('');
   const [currentYear, setCurrentYear] = useState('');
   const [schoolAlias, setSchoolAlias] = useState('');
+  const [isAccessingVault, setIsAccessingVault] = useState(false);
   const router = useRouter();
-  const { user } = useUser();
+  const { user, firestore } = useFirebase();
+  const { toast } = useToast();
 
 
   const { scrollYProgress } = useScroll();
@@ -101,10 +105,40 @@ export default function Home() {
     signOut(auth);
   };
 
-  const handleAccessVault = (e: React.FormEvent) => {
+  const handleAccessVault = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (schoolAlias) {
-      router.push(`/school/${schoolAlias.toLowerCase()}`);
+    if (!schoolAlias || !firestore) {
+        toast({
+            variant: "destructive",
+            title: "Error",
+            description: "Please enter a school alias.",
+        });
+        return;
+    }
+    setIsAccessingVault(true);
+    try {
+        const schoolDocRef = doc(firestore, 'schools', schoolAlias.toLowerCase());
+        const docSnap = await getDoc(schoolDocRef);
+
+        if (docSnap.exists()) {
+            router.push(`/school/${schoolAlias.toLowerCase()}`);
+        } else {
+            toast({
+                variant: "destructive",
+                title: "School Not Found",
+                description: "The alias you entered was not found. Please check the alias and try again. If your school is not yet registered, please use the registration link. For further assistance, contact the developer at +237 679 70 79 61 (WhatsApp available).",
+                duration: 9000,
+            });
+        }
+    } catch (error) {
+        console.error("Error checking school alias:", error);
+        toast({
+            variant: "destructive",
+            title: "An Error Occurred",
+            description: "We couldn't verify the school alias. Please try again later.",
+        });
+    } finally {
+        setIsAccessingVault(false);
     }
   };
 
@@ -638,8 +672,8 @@ export default function Home() {
                 <div className="absolute inset-0 rounded-[2rem] border-2 border-brand-500/0 group-focus-within:border-brand-500/20 pointer-events-none transition-all" />
               </div>
               
-              <button type="submit" className="w-full py-6 rounded-[2rem] bg-slate-900 text-white font-black text-xl hover:bg-brand-600 transition-all duration-500 shadow-2xl shadow-slate-900/20 active:scale-95 uppercase tracking-widest">
-                {t.registration.button}
+              <button type="submit" className="w-full py-6 rounded-[2rem] bg-slate-900 text-white font-black text-xl hover:bg-brand-600 transition-all duration-500 shadow-2xl shadow-slate-900/20 active:scale-95 uppercase tracking-widest" disabled={isAccessingVault}>
+                {isAccessingVault ? 'Verifying...' : t.registration.button}
               </button>
               
               <motion.p 
