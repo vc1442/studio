@@ -29,7 +29,17 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
   const firestore = useFirestore();
 
   const schoolAlias = searchParams.get('school');
+
+  const adminRoleRef = useMemoFirebase(() => {
+    // Return null if we don't have the user object yet. useDoc will handle the null case.
+    if (!user) return null;
+    return doc(firestore, 'roles_admin', user.uid);
+  }, [user, firestore]);
+
+  const { data: adminRole, isLoading: isRoleLoading } = useDoc(adminRoleRef);
   
+  // ---- All hooks have been called. Now we can perform conditional rendering & redirects. ----
+
   if (isUserLoading || !schoolAlias) {
     return <div className="flex h-screen items-center justify-center">Initializing Admin Portal...</div>;
   }
@@ -39,12 +49,7 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
     return <div className="flex h-screen items-center justify-center">Redirecting to login...</div>;
   }
 
-  const adminRoleRef = useMemoFirebase(() => {
-    return doc(firestore, 'roles_admin', user.uid);
-  }, [user.uid, firestore]);
-
-  const { data: adminRole, isLoading: isRoleLoading } = useDoc(adminRoleRef);
-
+  // If we have a user but are still fetching their role, show a loading state.
   if (isRoleLoading) {
     return <div className="flex h-screen items-center justify-center">Verifying permissions...</div>;
   }
