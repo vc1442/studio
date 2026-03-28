@@ -1,7 +1,7 @@
 'use client';
 
 import { useUser, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
-import { useRouter, useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams, usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { doc } from 'firebase/firestore';
 import Image from 'next/image';
@@ -10,7 +10,6 @@ import { LayoutDashboard, Users, UserPlus, FilePenLine, Monitor, Sheet, FileText
 import { Button } from '@/components/ui/button';
 import { getAuth, signOut } from 'firebase/auth';
 import type { School } from '@/lib/types';
-import { usePathname } from 'next/navigation';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import {
   DropdownMenu,
@@ -23,94 +22,72 @@ import {
 import { AdminProvider } from '@/context/AdminContext';
 
 
-function AuthGuard({ children, setSchool }: { children: React.ReactNode, setSchool: (school: School | null) => void }) {
+function AuthGuard({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
   const searchParams = useSearchParams();
   const firestore = useFirestore();
 
-  if (!searchParams.has('school')) {
+  const schoolAlias = searchParams.get('school');
+  
+  if (isUserLoading || !schoolAlias) {
     return <div className="flex h-screen items-center justify-center">Initializing Admin Portal...</div>;
   }
-  
-  // Trim and lowercase the school alias from the URL for consistent comparison.
-  const schoolAlias = searchParams.get('school')!.trim().toLowerCase();
 
-  // 1. Fetch Admin Role
-  const adminRoleRef = useMemoFirebase(() => {
-    if (!user || !firestore) return null;
-    return doc(firestore, 'roles_admin', user.uid);
-  }, [user, firestore]);
-  const { data: adminRole, isLoading: isRoleLoading } = useDoc(adminRoleRef);
-
-  // 2. Fetch School Data using the role's alias
-  // Also trim and lowercase the alias fetched from the database role.
-  const dbSchoolAlias = adminRole?.schoolAlias?.trim().toLowerCase();
-  const schoolRef = useMemoFirebase(() => {
-    if (!dbSchoolAlias || !firestore) return null;
-    return doc(firestore, 'schools', dbSchoolAlias);
-  }, [dbSchoolAlias, firestore]);
-  const { data: schoolData, isLoading: isSchoolLoading } = useDoc<School>(schoolRef);
-
-  const isLoading = isUserLoading || isRoleLoading || isSchoolLoading;
-
-  // 3. Update parent state with school data
-  useEffect(() => {
-    if (schoolData) {
-      setSchool(schoolData);
-    }
-  }, [schoolData, setSchool]);
-
-
-  // 4. Show loading screen while fetching data
-  if (isLoading) {
-    return <div className="flex h-screen items-center justify-center">Loading Admin Portal...</div>;
-  }
-
-  // 5. After loading, perform validation and redirect if necessary
   if (!user) {
     router.replace(`/school/${schoolAlias}/admin/login`);
     return <div className="flex h-screen items-center justify-center">Redirecting to login...</div>;
   }
-  
-  // Compare the cleaned alias from the URL with the cleaned alias from the database.
-  const userIsAdminForSchool = adminRole && dbSchoolAlias && (dbSchoolAlias === schoolAlias);
-  if (!userIsAdminForSchool) {
-    console.warn("Access denied. User is not an admin for this school or role mismatch.", {
-      urlAlias: schoolAlias,
-      dbAlias: dbSchoolAlias,
-    });
-    router.replace(`/school/${schoolAlias}/admin/login`);
-    return <div className="flex h-screen items-center justify-center">Access Denied. Redirecting...</div>;
-  }
-  
-  if (!schoolData) {
-     console.warn("Could not load school data for alias:", schoolAlias);
-     router.replace('/');
-     return <div className="flex h-screen items-center justify-center">School data not found. Redirecting...</div>;
+
+  const adminRoleRef = useMemoFirebase(() => {
+    return doc(firestore, 'roles_admin', user.uid);
+  }, [user.uid, firestore]);
+
+  const { data: adminRole, isLoading: isRoleLoading } = useDoc(adminRoleRef);
+
+  if (isRoleLoading) {
+    return <div className="flex h-screen items-center justify-center">Verifying permissions...</div>;
   }
 
-  // 6. If all checks pass, render the children
+  const dbSchoolAlias = adminRole?.schoolAlias?.trim().toLowerCase();
+  const urlSchoolAlias = schoolAlias.trim().toLowerCase();
+  
+  if (!adminRole || !dbSchoolAlias || dbSchoolAlias !== urlSchoolAlias) {
+      console.warn("Access denied. User is not an admin for this school or role mismatch.", {
+        urlAlias: urlSchoolAlias,
+        dbAlias: dbSchoolAlias,
+      });
+      router.replace(`/school/${schoolAlias}/admin/login`);
+      return <div className="flex h-screen items-center justify-center">Access Denied. Redirecting...</div>;
+  }
+  
   return <>{children}</>;
 }
 
 
-export default function AdminLayout({
-  children,
-}: {
-  children: React.ReactNode
-}) {
+function AdminPageContent({ children }: { children: React.ReactNode }) {
   const [school, setSchool] = useState<School | null>(null);
   const { user } = useUser();
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const schoolAlias = searchParams.get('school');
+  const firestore = useFirestore();
+  const schoolAlias = searchParams.get('school')!;
+
+  const schoolRef = useMemoFirebase(() => {
+    return doc(firestore, 'schools', schoolAlias.trim().toLowerCase());
+  }, [schoolAlias, firestore]);
+  const { data: schoolData, isLoading: isSchoolLoading } = useDoc<School>(schoolRef);
+
+  useEffect(() => {
+    if (schoolData) {
+      setSchool(schoolData);
+    }
+  }, [schoolData]);
 
   const handleLogout = () => {
     const auth = getAuth();
     signOut(auth).then(() => {
-      // Redirect to the school's landing page, not the generic one.
       window.location.href = schoolAlias ? `/school/${schoolAlias}` : '/';
     });
   };
@@ -134,9 +111,12 @@ export default function AdminLayout({
     { href: `/admin/settings?school=${schoolAlias}`, icon: Settings, label: 'Settings' },
   ];
 
+  if (isSchoolLoading || !school) {
+    return <div className="flex h-screen items-center justify-center">Loading School Data...</div>;
+  }
+
   return (
-    <AuthGuard setSchool={setSchool}>
-      <AdminProvider school={school}>
+    <AdminProvider school={school}>
         <SidebarProvider>
           <div className="flex min-h-screen bg-slate-50">
             <Sidebar>
@@ -214,6 +194,19 @@ export default function AdminLayout({
           </div>
         </SidebarProvider>
       </AdminProvider>
+  );
+}
+
+export default function AdminLayout({
+  children,
+}: {
+  children: React.ReactNode
+}) {
+  return (
+    <AuthGuard>
+      <AdminPageContent>
+        {children}
+      </AdminPageContent>
     </AuthGuard>
   )
 }
