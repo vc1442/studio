@@ -27,8 +27,16 @@ function AuthGuard({ children, setSchool }: { children: React.ReactNode, setScho
   const { user, isUserLoading } = useUser();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const schoolAlias = searchParams.get('school')?.toLowerCase();
   const firestore = useFirestore();
+
+  // useSearchParams() can return null during pre-rendering. We need to wait for it.
+  // This check handles both the missing param and the pre-rendering state.
+  if (!searchParams.has('school')) {
+    // This state is temporary while Next.js hydrates the page with client-side params.
+    return <div className="flex h-screen items-center justify-center">Initializing Admin Portal...</div>;
+  }
+  
+  const schoolAlias = searchParams.get('school')!.toLowerCase();
 
   // 1. Fetch Admin Role
   const adminRoleRef = useMemoFirebase(() => {
@@ -41,7 +49,7 @@ function AuthGuard({ children, setSchool }: { children: React.ReactNode, setScho
   const roleSchoolAlias = adminRole?.schoolAlias;
   const schoolRef = useMemoFirebase(() => {
     if (!roleSchoolAlias || !firestore) return null;
-    return doc(firestore, 'schools', roleSchoolAlias);
+    return doc(firestore, 'schools', roleSchoolAlias.toLowerCase());
   }, [roleSchoolAlias, firestore]);
   const { data: schoolData, isLoading: isSchoolLoading } = useDoc<School>(schoolRef);
 
@@ -62,15 +70,14 @@ function AuthGuard({ children, setSchool }: { children: React.ReactNode, setScho
 
   // 5. After loading, perform validation and redirect if necessary
   if (!user) {
-    const path = schoolAlias ? `/school/${schoolAlias}/admin/login` : '/';
-    router.replace(path);
+    router.replace(`/school/${schoolAlias}/admin/login`);
     return <div className="flex h-screen items-center justify-center">Redirecting to login...</div>;
   }
   
-  const userIsAdminForSchool = adminRole && adminRole.schoolAlias === schoolAlias;
+  const userIsAdminForSchool = adminRole && roleSchoolAlias && (roleSchoolAlias.toLowerCase() === schoolAlias);
   if (!userIsAdminForSchool) {
     console.warn("Access denied. User is not an admin for this school or role mismatch.");
-    router.replace(schoolAlias ? `/school/${schoolAlias}/admin/login` : '/');
+    router.replace(`/school/${schoolAlias}/admin/login`);
     return <div className="flex h-screen items-center justify-center">Access Denied. Redirecting...</div>;
   }
   
