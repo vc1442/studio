@@ -43,8 +43,10 @@ service cloud.firestore {
 
     // --- Core User & Role Collections ---
     match /roles_admin/{adminUserId} {
-      // Users can read their own admin role document. Developers can read all roles.
-      allow read: if (isSignedIn() && request.auth.uid == adminUserId) || isDeveloper();
+      // Admins can get their own role. Developers can get any role.
+      allow get: if (isSignedIn() && request.auth.uid == adminUserId) || isDeveloper();
+      // Only developers can list/query the collection to find admins for schools.
+      allow list: if isDeveloper();
       // Only developers can create or modify admin roles.
       allow write: if isDeveloper();
     }
