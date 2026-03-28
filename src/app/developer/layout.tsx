@@ -68,6 +68,7 @@ export default function DeveloperLayout({
   children: React.ReactNode
 }) {
     const pathname = usePathname();
+    const router = useRouter();
     const handleLogout = () => {
         const auth = getAuth();
         signOut(auth).then(() => {
@@ -96,13 +97,13 @@ export default function DeveloperLayout({
           <SidebarContent>
             <SidebarMenu>
               <SidebarMenuItem>
-                <SidebarMenuButton href="/developer" isActive={pathname === '/developer'} tooltip="School Requests">
+                <SidebarMenuButton onClick={() => router.push('/developer')} isActive={pathname === '/developer'} tooltip="School Requests">
                   <School/>
                   <span>School Requests</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
-                <SidebarMenuButton href="/developer/manage-users" isActive={pathname === '/developer/manage-users'} tooltip="Manage Schools">
+                <SidebarMenuButton onClick={() => router.push('/developer/manage-users')} isActive={pathname === '/developer/manage-users'} tooltip="Manage Schools">
                   <School/>
                   <span>Manage Schools</span>
                 </SidebarMenuButton>
