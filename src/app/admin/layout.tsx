@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { doc } from 'firebase/firestore';
 import Image from 'next/image';
 import { SidebarProvider, Sidebar, SidebarTrigger, SidebarHeader, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarFooter } from '@/components/ui/sidebar';
-import { LayoutDashboard, Users, UserPlus, FilePenLine, Monitor, Sheet, FileText, Contact, Scaling, Settings, KeyRound, LogOut, Menu } from 'lucide-react';
+import { LayoutDashboard, Users, UserPlus, FilePenLine, Monitor, Sheet, FileText, Contact, Scaling, Settings, KeyRound, LogOut, Menu, BookOpen } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { getAuth, signOut } from 'firebase/auth';
 import type { School } from '@/lib/types';
@@ -113,6 +113,7 @@ export default function AdminLayout({
     { href: `/admin/individual-reports?school=${schoolAlias}`, icon: FileText, label: 'Individual Reports' },
     { href: `/admin/manage-parents?school=${schoolAlias}`, icon: Contact, label: 'Manage Parents' },
     { href: `/admin/grade-boundaries?school=${schoolAlias}`, icon: Scaling, label: 'Grade Boundaries' },
+    { href: `/admin/career-encyclopedia?school=${schoolAlias}`, icon: BookOpen, label: 'Career Encyclopedia' },
     { href: `/admin/manage-credentials?school=${schoolAlias}`, icon: KeyRound, label: 'Manage Credentials'},
     { href: `/admin/settings?school=${schoolAlias}`, icon: Settings, label: 'Settings' },
   ];

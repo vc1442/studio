@@ -19,6 +19,7 @@ import {
   Linkedin,
   Fingerprint,
   LogOut,
+  BookOpen,
 } from "lucide-react";
 import React, { useState, useEffect, useRef } from "react";
 import { translations } from "@/lib/translations";
@@ -207,9 +208,9 @@ export default function Home() {
 
       {/* Navigation */}
       <nav className={`fixed top-0 w-full z-[100] transition-all duration-500 ${scrolled ? "glass py-2 border-b-brand-100" : "bg-transparent py-4"}`}>
-        <div className="max-w-7xl mx-auto px-6 flex justify-between items-center relative">
+        <div className="max-w-7xl mx-auto px-6 grid grid-cols-3 items-center">
           {/* Left: Logo */}
-          <div>
+          <div className="flex justify-start">
             <div className="flex items-center gap-3 group cursor-pointer" onClick={() => router.push('/')}>
               <div className="w-12 h-12 rounded-xl overflow-hidden flex items-center justify-center shadow-xl shadow-brand-500/10 group-hover:scale-105 transition-all duration-500">
                 {logoImage && <Image src={logoImage.imageUrl} alt="Logo" width={200} height={200} className="w-full h-full object-cover" data-ai-hint={logoImage.imageHint} />}
@@ -225,8 +226,8 @@ export default function Home() {
             </div>
           </div>
 
-          {/* Center: Desktop Nav (Absolutely Centered) */}
-          <div className="hidden lg:flex absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-4">
+          {/* Center: Desktop Nav */}
+          <div className="hidden lg:flex items-center justify-center gap-4">
             <Button variant="outline" size="sm" className="font-semibold" onClick={() => handlePortalModalOpen('teacher')}>{t.nav.teachers}</Button>
             <Button variant="outline" size="sm" className="font-semibold" onClick={() => handlePortalModalOpen('parent')}>{t.nav.parents}</Button>
             <Button variant="outline" size="sm" className="font-semibold" onClick={() => router.push('/register-school')}>{lang === 'en' ? 'REGISTER SCHOOL' : 'ENREGISTRER ÉCOLE'}</Button>
@@ -245,7 +246,7 @@ export default function Home() {
                     </Button>
                 </div>
             ) : (
-              <div className="w-40" /> // Placeholder to balance the header
+              <div /> 
             )}
              <Button variant="ghost" size="icon" onClick={toggleLang} className="text-slate-500 hover:bg-slate-100 w-9 h-9">
               <Globe className="w-5 h-5"/>
@@ -253,7 +254,7 @@ export default function Home() {
           </div>
 
           {/* Mobile Toggle */}
-          <div className="flex items-center gap-4 lg:hidden">
+          <div className="flex items-center justify-end gap-4 lg:hidden col-start-3">
             <button className="p-2 text-slate-600 hover:text-blue-600" onClick={() => setIsMenuOpen(!isMenuOpen)}>
               {isMenuOpen ? <X /> : <Menu />}
             </button>

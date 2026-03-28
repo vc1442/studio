@@ -190,9 +190,9 @@ service cloud.firestore {
     /**
      * @description Defines which users have developer-level (super admin) privileges.
      * @path /roles_developer/{developerUid}
-     * @allow (read) Any developer can see the list of other developers.
+     * @allow (read) Allows a user to read their own developer role document. This is critical for the AuthGuard to function.
      * @deny (write) A non-developer trying to grant themselves developer access.
-     * @principle Restricts management of the highest privilege level to members of that level.
+     * @principle Restricts management of the highest privilege level to members of that level, while allowing self-verification.
      */
     match /roles_developer/{developerUid} {
       allow get: if isOwner(developerUid);
