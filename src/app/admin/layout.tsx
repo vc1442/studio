@@ -29,14 +29,12 @@ function AuthGuard({ children, setSchool }: { children: React.ReactNode, setScho
   const searchParams = useSearchParams();
   const firestore = useFirestore();
 
-  // useSearchParams() can return null during pre-rendering. We need to wait for it.
-  // This check handles both the missing param and the pre-rendering state.
   if (!searchParams.has('school')) {
-    // This state is temporary while Next.js hydrates the page with client-side params.
     return <div className="flex h-screen items-center justify-center">Initializing Admin Portal...</div>;
   }
   
-  const schoolAlias = searchParams.get('school')!.toLowerCase();
+  // Trim and lowercase the school alias from the URL for consistent comparison.
+  const schoolAlias = searchParams.get('school')!.trim().toLowerCase();
 
   // 1. Fetch Admin Role
   const adminRoleRef = useMemoFirebase(() => {
@@ -46,11 +44,12 @@ function AuthGuard({ children, setSchool }: { children: React.ReactNode, setScho
   const { data: adminRole, isLoading: isRoleLoading } = useDoc(adminRoleRef);
 
   // 2. Fetch School Data using the role's alias
-  const roleSchoolAlias = adminRole?.schoolAlias;
+  // Also trim and lowercase the alias fetched from the database role.
+  const dbSchoolAlias = adminRole?.schoolAlias?.trim().toLowerCase();
   const schoolRef = useMemoFirebase(() => {
-    if (!roleSchoolAlias || !firestore) return null;
-    return doc(firestore, 'schools', roleSchoolAlias.toLowerCase());
-  }, [roleSchoolAlias, firestore]);
+    if (!dbSchoolAlias || !firestore) return null;
+    return doc(firestore, 'schools', dbSchoolAlias);
+  }, [dbSchoolAlias, firestore]);
   const { data: schoolData, isLoading: isSchoolLoading } = useDoc<School>(schoolRef);
 
   const isLoading = isUserLoading || isRoleLoading || isSchoolLoading;
@@ -74,9 +73,13 @@ function AuthGuard({ children, setSchool }: { children: React.ReactNode, setScho
     return <div className="flex h-screen items-center justify-center">Redirecting to login...</div>;
   }
   
-  const userIsAdminForSchool = adminRole && roleSchoolAlias && (roleSchoolAlias.toLowerCase() === schoolAlias);
+  // Compare the cleaned alias from the URL with the cleaned alias from the database.
+  const userIsAdminForSchool = adminRole && dbSchoolAlias && (dbSchoolAlias === schoolAlias);
   if (!userIsAdminForSchool) {
-    console.warn("Access denied. User is not an admin for this school or role mismatch.");
+    console.warn("Access denied. User is not an admin for this school or role mismatch.", {
+      urlAlias: schoolAlias,
+      dbAlias: dbSchoolAlias,
+    });
     router.replace(`/school/${schoolAlias}/admin/login`);
     return <div className="flex h-screen items-center justify-center">Access Denied. Redirecting...</div>;
   }
