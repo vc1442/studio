@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { Mail, Lock, Home } from 'lucide-react';
+import { Key, Lock, Home } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -21,7 +21,7 @@ import {
 } from '@/components/ui/dialog';
 
 export default function AdminLoginPage() {
-  const [email, setEmail] = useState('');
+  const [alias, setAlias] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
@@ -38,8 +38,16 @@ export default function AdminLoginPage() {
     e.preventDefault();
     setIsLoading(true);
 
+    if (!alias) {
+        toast({ variant: 'destructive', title: 'Login Failed', description: 'School Alias is required.' });
+        setIsLoading(false);
+        return;
+    }
+    
+    const authEmail = `admin@${alias.toLowerCase()}.school`;
+
     try {
-      await signInWithEmailAndPassword(auth, email, password);
+      await signInWithEmailAndPassword(auth, authEmail, password);
       
       toast({
         title: "Login Successful",
@@ -47,14 +55,14 @@ export default function AdminLoginPage() {
       });
 
       // Force a full page reload to ensure auth context is updated everywhere.
-      window.location.href = `/admin?school=${schoolAlias.toLowerCase()}`;
+      window.location.href = `/admin?school=${alias.toLowerCase()}`;
 
     } catch (error: any) {
       console.error("Login failed:", error);
       toast({
         variant: "destructive",
         title: "Login Failed",
-        description: "Invalid email or password. Please try again.",
+        description: "Invalid alias or password. Please try again.",
       });
     } finally {
       setIsLoading(false);
@@ -71,7 +79,7 @@ export default function AdminLoginPage() {
       await sendPasswordResetEmail(auth, resetEmail);
       toast({
         title: 'Password Reset Email Sent',
-        description: 'Check your inbox for instructions to reset your password.',
+        description: 'Check your recovery email inbox for instructions.',
       });
       setIsResetDialogOpen(false);
     } catch (error: any) {
@@ -100,10 +108,10 @@ export default function AdminLoginPage() {
 
             <form onSubmit={handleLogin} className="space-y-6 text-left">
               <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
+                <Label htmlFor="alias">School Alias</Label>
                 <div className="relative">
-                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                  <Input id="email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required className="pl-9" />
+                  <Key className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                  <Input id="alias" type="text" placeholder="e.g. GHSB" value={alias} onChange={(e) => setAlias(e.target.value)} required className="pl-9 uppercase" autoCapitalize='on' />
                 </div>
               </div>
 
@@ -134,15 +142,15 @@ export default function AdminLoginPage() {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Reset Password</DialogTitle>
-          <DialogDescription>Enter your email address to receive a password reset link.</DialogDescription>
+          <DialogDescription>Enter the **recovery email** you used during registration to receive a password reset link.</DialogDescription>
         </DialogHeader>
-        <div className="space-y-4">
+        <div className="space-y-4 py-4">
            <div className="space-y-2">
-            <Label htmlFor="reset-email-admin">Email</Label>
+            <Label htmlFor="reset-email-admin">Recovery Email</Label>
             <Input
               id="reset-email-admin"
               type="email"
-              placeholder="admin@example.com"
+              placeholder="your-recovery-email@example.com"
               value={resetEmail}
               onChange={(e) => setResetEmail(e.target.value)}
             />
