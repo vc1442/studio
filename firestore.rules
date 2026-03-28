@@ -13,9 +13,7 @@ service cloud.firestore {
     }
 
     // Function to check if the requesting user is the admin for a specific school.
-    // This requires a `get` call, which is subject to its own security rules.
     function isAdminForSchool(schoolAlias) {
-        // Ensure the user has an admin role document and that its schoolAlias matches.
         return isSignedIn() 
                 && exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid))
                 && get(/databases/$(database)/documents/roles_admin/$(request.auth.uid)).data.schoolAlias == schoolAlias;
@@ -38,22 +36,20 @@ service cloud.firestore {
 
     match /roles_admin/{userId} {
       // A user can read their own admin role document to verify their permissions.
-      // This is critical for the Admin portal's AuthGuard to function.
-      // Using `read` instead of `get` to cover listeners (onSnapshot).
       allow read: if isSignedIn() && request.auth.uid == userId;
       // Only developers can create or modify admin roles (e.g., during school approval).
       allow write: if isDeveloper();
     }
 
     match /users/{userId} {
-      // Users can read and write to their own profile document.
-      allow read, write: if isSignedIn() && request.auth.uid == userId;
+      // Users can read/write their own profile. Developers can also read/write any profile.
+      // This is crucial for the developer approval flow to create the admin's user profile.
+      allow read, write: if (isSignedIn() && request.auth.uid == userId) || isDeveloper();
     }
 
     // --- Global & School-Specific Data ---
 
-    // School profiles are public to view (for alias checking on the homepage)
-    // but only updatable by their designated admin or a developer.
+    // School profiles are public to view for alias checking, but only updatable by their admin or a developer.
     match /schools/{schoolAlias} {
       allow read: if true;
       allow update: if isAdminForSchool(schoolAlias) || isDeveloper();
@@ -62,8 +58,7 @@ service cloud.firestore {
     }
     
     // --- School-Specific Subcollections ---
-    // This is a broad rule that grants the school's admin full access to all nested data.
-    // More granular rules for teachers and parents will be needed here later.
+    // Grants the school's admin full access to all nested data.
     match /schools/{schoolAlias}/{document=**} {
       allow read, write: if isAdminForSchool(schoolAlias) || isDeveloper();
     }
@@ -77,6 +72,5 @@ service cloud.firestore {
     match /subjectSeries/{docId} { allow read: if isSignedIn(); allow write: if isDeveloper(); }
     match /careerPaths/{docId} { allow read: if isSignedIn(); allow write: if isDeveloper(); }
     match /events/{docId} { allow read: if isSignedIn(); allow write: if isDeveloper(); }
-
   }
 }
