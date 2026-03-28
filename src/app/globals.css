@@ -111,6 +111,16 @@
   .grade-circle {
     @apply inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-400 text-amber-900 font-bold;
   }
+  
+  .no-spinner::-webkit-outer-spin-button,
+  .no-spinner::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+    margin: 0;
+  }
+
+  .no-spinner {
+    -moz-appearance: textfield; /* Firefox */
+  }
 }
 
 .markdown-body {
