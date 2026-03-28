@@ -7,6 +7,7 @@ import * as z from 'zod';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
 import { useToast } from '@/hooks/use-toast';
 import { useAdmin } from '@/context/AdminContext';
@@ -121,7 +122,7 @@ export default function SettingsPage() {
   if (isLoadingSettings || !school) {
     return (
         <div className="space-y-6">
-            <Skeleton className="h-10 w-1/3" />
+            <Skeleton className="h-10 w-3/4" />
             <Card>
                 <CardHeader>
                     <Skeleton className="h-8 w-1/2" />
