@@ -35,6 +35,17 @@ const dummyStudents: StudentWithMarks[] = [
       '0725': { score: 68, grade: 'C' }, // ECO
     }
   },
+  {
+    id: '3',
+    fullName: 'Zidane Zong',
+    studentIdentifier: 'GHSB/A/23/003',
+    gender: 'Male',
+    marks: {
+      '0780': { score: 35, grade: 'F' }, // PHY
+      '0715': { score: 45, grade: 'E' }, // CHEM
+      '0765': { score: 55, grade: 'D' }, // PMM
+    }
+  },
 ];
 
 export default function ALevelBroadsheetPage() {
@@ -63,6 +74,7 @@ export default function ALevelBroadsheetPage() {
       </div>
       <DataGridA3
         mode="broadsheet"
+        academicLevel="A-Level"
         students={dummyStudents}
         subjects={alevelSubjects}
         schoolName={school.name}

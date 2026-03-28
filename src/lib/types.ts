@@ -61,6 +61,11 @@ export type StudentWithMarks = {
   averageScore?: number;
   rank?: number;
   totalPoints?: number;
+  papersSat?: number;
+  papersPassed?: number;
+  status?: 'PASS' | 'FAIL';
   gradeCounts?: Record<string, number>;
   pass?: boolean;
 };
+
+export type AcademicLevel = 'O-Level' | 'A-Level';

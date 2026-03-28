@@ -4,7 +4,7 @@ import React, { useMemo } from 'react';
 import { cn } from '@/lib/utils';
 import { Checkbox } from '@/components/ui/checkbox';
 import Image from 'next/image';
-import { Subject, StudentWithMarks } from '@/lib/types';
+import { Subject, StudentWithMarks, AcademicLevel } from '@/lib/types';
 
 type DataGridA3Props = {
   mode: 'broadsheet' | 'monitoring';
@@ -14,22 +14,36 @@ type DataGridA3Props = {
   schoolAddress: string;
   schoolLogo: string;
   examTitle: string;
+  academicLevel: AcademicLevel;
   onLockSubject?: (subjectCode: string, isLocked: boolean) => void;
   lockedSubjects?: Record<string, boolean>;
 };
 
-// Helper to calculate total points for ranking
-const gradeToPoints = (grade: string) => {
-  switch (grade) {
-    case 'A': return 6;
-    case 'B': return 5;
-    case 'C': return 4;
-    case 'D': return 3;
-    case 'E': return 2;
-    case 'F': return 1;
-    default: return 0;
+// --- GRADE & POINT LOGIC ---
+const gradeToPoints = (grade: string, level: AcademicLevel) => {
+  if (level === 'O-Level') {
+    switch (grade) {
+      case 'A': return 1;
+      case 'B': return 2;
+      case 'C': return 3;
+      default: return 4; // D, E, F
+    }
+  } else { // A-Level
+    switch (grade) {
+      case 'A': return 5;
+      case 'B': return 4;
+      case 'C': return 3;
+      case 'D': return 2;
+      case 'E': return 1;
+      default: return 0; // F
+    }
   }
 };
+
+const isGradePassing = (grade: string) => {
+  return grade !== 'F' && grade !== 'U';
+};
+
 
 export const DataGridA3: React.FC<DataGridA3Props> = ({
   mode,
@@ -39,6 +53,7 @@ export const DataGridA3: React.FC<DataGridA3Props> = ({
   schoolAddress,
   schoolLogo,
   examTitle,
+  academicLevel,
   onLockSubject,
   lockedSubjects
 }) => {
@@ -48,47 +63,70 @@ export const DataGridA3: React.FC<DataGridA3Props> = ({
 
     const studentsWithCalcs = students.map(student => {
       let totalScore = 0;
-      let totalSubjects = 0;
       let totalPoints = 0;
+      let papersSat = 0;
+      let papersPassed = 0;
       const gradeCounts: Record<string, number> = { A: 0, B: 0, C: 0, D: 0, E: 0, F: 0 };
       
       for (const subjectCode in student.marks) {
         const mark = student.marks[subjectCode];
         if (mark) {
+          papersSat++;
           totalScore += mark.score;
-          totalSubjects++;
-          totalPoints += gradeToPoints(mark.grade);
+          totalPoints += gradeToPoints(mark.grade, academicLevel);
           if (gradeCounts[mark.grade] !== undefined) {
             gradeCounts[mark.grade]++;
           }
+          if (isGradePassing(mark.grade)) {
+            papersPassed++;
+          }
         }
       }
-      
-      const pass = (gradeCounts['F'] === 0);
 
+      let status: 'PASS' | 'FAIL' = 'FAIL';
+      if (academicLevel === 'O-Level') {
+        if (papersPassed >= 4) status = 'PASS';
+      } else { // A-Level
+        if (papersPassed >= 2) status = 'PASS';
+      }
+      
       return {
         ...student,
         totalScore,
-        averageScore: totalSubjects > 0 ? totalScore / totalSubjects : 0,
+        averageScore: papersSat > 0 ? totalScore / papersSat : 0,
+        papersSat,
+        papersPassed,
         totalPoints,
         gradeCounts,
-        pass
+        status,
       };
     });
 
+    // --- MERIT-BASED RANKING LOGIC ---
     studentsWithCalcs.sort((a, b) => {
-      if (a.pass && !b.pass) return -1;
-      if (!a.pass && b.pass) return 1;
-      if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
+      // 1. Primary sort by Pass/Fail Status
+      if (a.status === 'PASS' && b.status === 'FAIL') return -1;
+      if (a.status === 'FAIL' && b.status === 'PASS') return 1;
+
+      // 2. Secondary sort by Total Points (different for O-Level vs A-Level)
+      if (academicLevel === 'O-Level') {
+        if (a.totalPoints !== b.totalPoints) return a.totalPoints - b.totalPoints; // Lower points are better
+      } else {
+        if (a.totalPoints !== b.totalPoints) return b.totalPoints - a.totalPoints; // Higher points are better
+      }
+      
+      // 3. Tie-breaker by number of 'A's, then 'B's, etc.
       if (b.gradeCounts.A !== a.gradeCounts.A) return b.gradeCounts.A - a.gradeCounts.A;
       if (b.gradeCounts.B !== a.gradeCounts.B) return b.gradeCounts.B - a.gradeCounts.B;
       if (b.gradeCounts.C !== a.gradeCounts.C) return b.gradeCounts.C - a.gradeCounts.C;
+      
+      // Final tie-breaker
       return a.fullName.localeCompare(b.fullName);
     });
 
     return studentsWithCalcs.map((s, index) => ({ ...s, rank: index + 1 }));
 
-  }, [students, mode]);
+  }, [students, mode, academicLevel]);
 
 
   return (
@@ -137,9 +175,10 @@ export const DataGridA3: React.FC<DataGridA3Props> = ({
                     ) : (
                       <div className="text-center font-semibold">
                         <div>{subject.abbr}</div>
-                        <div className="font-mono text-[10px] text-slate-500">{subject.teacher?.phone}</div>
-                        <div className="text-[9px] font-bold text-blue-600">
-                          {students.some(s => s.marks[subject.code]?.submittedAt) ? new Date(students.find(s => s.marks[subject.code]?.submittedAt)!.marks[subject.code]!.submittedAt!).toLocaleDateString() : 'PENDING'}
+                        <div className="text-[10px] text-slate-500">{subject.teacher?.name}</div>
+                        <div className="font-mono text-[9px] text-blue-600">{subject.teacher?.phone}</div>
+                        <div className="text-[9px] font-bold text-green-700">
+                          {students.some(s => s.marks[subject.code]?.submittedAt) ? new Date(students.find(s => s.marks[subject.code]?.submittedAt)!.marks[subject.code]!.submittedAt!).toLocaleDateString() : <span className="text-orange-500">PENDING</span>}
                         </div>
                       </div>
                     )}
@@ -148,8 +187,11 @@ export const DataGridA3: React.FC<DataGridA3Props> = ({
                 {/* --- Broadsheet Specific Summary Headers --- */}
                 {mode === 'broadsheet' && (
                   <>
-                    <th className="p-2 border-l-2 border-black">Total</th>
+                    <th className="p-2 border-l-2 border-black">Papers Sat</th>
+                    <th className="p-2 border-l border-slate-300">Papers Passed</th>
+                    <th className="p-2 border-l border-slate-300">Total Points</th>
                     <th className="p-2 border-l border-slate-300">Average</th>
+                    <th className="p-2 border-l border-slate-300">Status</th>
                     <th className="p-2 border-l border-slate-300">Rank</th>
                   </>
                 )}
@@ -167,11 +209,14 @@ export const DataGridA3: React.FC<DataGridA3Props> = ({
                     )}>
                       {student.marks[subject.code] ? (
                         mode === 'broadsheet' ? (
-                          student.marks[subject.code].grade === 'A' ? (
-                            <span className='grade-circle'>{student.marks[subject.code].grade}</span>
-                          ) : (
-                            <span>{student.marks[subject.code].grade}</span>
-                          )
+                           <span className="font-medium">
+                            {student.marks[subject.code].score}
+                            {student.marks[subject.code].grade === 'A' ? (
+                                <span className='grade-circle ml-1'>{student.marks[subject.code].grade}</span>
+                            ) : (
+                                <span className='font-bold ml-1'>({student.marks[subject.code].grade})</span>
+                            )}
+                          </span>
                         ) : (
                           <span className={cn(
                             "font-bold",
@@ -187,8 +232,11 @@ export const DataGridA3: React.FC<DataGridA3Props> = ({
                   ))}
                    {mode === 'broadsheet' && (
                   <>
-                    <td className="p-2 border-l-2 border-black text-center font-bold">{student.totalScore?.toFixed(0)}</td>
+                    <td className="p-2 border-l-2 border-black text-center font-bold">{student.papersSat}</td>
+                    <td className="p-2 border-l border-slate-300 text-center font-bold">{student.papersPassed}</td>
+                    <td className="p-2 border-l border-slate-300 text-center font-bold">{student.totalPoints}</td>
                     <td className="p-2 border-l border-slate-300 text-center font-bold">{student.averageScore?.toFixed(2)}%</td>
+                    <td className={cn("p-2 border-l border-slate-300 text-center font-black", student.status === 'PASS' ? 'text-green-600' : 'text-red-600')}>{student.status}</td>
                     <td className="p-2 border-l border-slate-300 text-center font-bold">{student.rank}</td>
                   </>
                 )}
