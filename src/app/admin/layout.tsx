@@ -6,7 +6,7 @@ import { useEffect, useState } from 'react';
 import { doc } from 'firebase/firestore';
 import Image from 'next/image';
 import { SidebarProvider, Sidebar, SidebarTrigger, SidebarHeader, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarFooter } from '@/components/ui/sidebar';
-import { LayoutDashboard, Users, UserPlus, FilePenLine, Monitor, Sheet, FileText, Contact, Scaling, Settings, KeyRound, LogOut, Menu, BookOpen } from 'lucide-react';
+import { LayoutDashboard, Users, UserPlus, FilePenLine, Monitor, Sheet, FileText, Contact, Scaling, Settings, LogOut, Menu } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { getAuth, signOut } from 'firebase/auth';
 import type { School } from '@/lib/types';
@@ -98,17 +98,8 @@ export default function AdminLayout({
   };
 
   const isActive = (href: string) => {
-    const hrefPathname = href.split('?')[0];
-
-    // The dashboard is a special case at the root of the admin section.
-    // It's active only if the current pathname is exactly '/admin' or '/admin/'.
-    if (hrefPathname === '/admin') {
-      return pathname === '/admin' || pathname === '/admin/';
-    }
-
-    // For all other pages, check if the current pathname starts with the link's pathname.
-    // This correctly handles nested routes.
-    return pathname.startsWith(hrefPathname);
+    const currentPath = pathname + '?' + searchParams.toString();
+    return currentPath === href;
   };
   
   const menuItems = [
@@ -116,12 +107,11 @@ export default function AdminLayout({
     { href: `/admin/register-students?school=${schoolAlias}`, icon: UserPlus, label: 'Register Students' },
     { href: `/admin/record-marks?school=${schoolAlias}`, icon: FilePenLine, label: 'Record Marks' },
     { href: `/admin/monitor-marks?school=${schoolAlias}`, icon: Monitor, label: 'Monitor Marks' },
-    { href: `/admin/broadsheets?school=${schoolAlias}`, icon: Sheet, label: 'Broadsheets' },
+    { href: `/admin/olevel-broadsheet?school=${schoolAlias}`, icon: Sheet, label: 'O-Level Broadsheet' },
+    { href: `/admin/alevel-broadsheet?school=${schoolAlias}`, icon: Sheet, label: 'A-Level Broadsheet' },
     { href: `/admin/individual-reports?school=${schoolAlias}`, icon: FileText, label: 'Individual Reports' },
     { href: `/admin/manage-parents?school=${schoolAlias}`, icon: Contact, label: 'Manage Parents' },
     { href: `/admin/grade-boundaries?school=${schoolAlias}`, icon: Scaling, label: 'Grade Boundaries' },
-    { href: `/admin/career-encyclopedia?school=${schoolAlias}`, icon: BookOpen, label: 'Career Encyclopedia' },
-    { href: `/admin/manage-credentials?school=${schoolAlias}`, icon: KeyRound, label: 'Manage Credentials'},
     { href: `/admin/settings?school=${schoolAlias}`, icon: Settings, label: 'Settings' },
   ];
 
@@ -132,7 +122,7 @@ export default function AdminLayout({
           <Sidebar>
             <SidebarHeader>
               <div className="flex items-center gap-3 p-3">
-                  {school?.logoUrl && <Image src={school.logoUrl} alt={`${school.name} Logo`} width={40} height={40} className="rounded-lg" />}
+                  {school?.logoUrl && <Image src={school.logoUrl} alt={`${school.name} Logo`} width={40} height={40} className="rounded-lg object-cover" />}
                   <div className="flex flex-col">
                     <h2 className="text-sm font-bold text-slate-800 leading-tight">{school?.name}</h2>
                     <p className="text-xs text-slate-500">Admin Portal</p>

@@ -102,6 +102,15 @@
   .btn-secondary {
     @apply px-6 py-3 bg-white text-brand-600 border border-brand-100 rounded-2xl font-semibold hover:bg-brand-50 transition-all active:scale-95;
   }
+
+  .grade-cell-a {
+    @apply relative ring-2 ring-offset-2 ring-amber-400;
+    box-shadow: 0 0 15px rgba(251, 191, 36, 0.5);
+  }
+
+  .grade-circle {
+    @apply inline-flex items-center justify-center w-6 h-6 rounded-full bg-amber-400 text-amber-900 font-bold;
+  }
 }
 
 .markdown-body {
@@ -111,6 +120,7 @@
 /* Custom Scrollbar */
 ::-webkit-scrollbar {
   width: 8px;
+  height: 8px;
 }
 
 ::-webkit-scrollbar-track {
@@ -119,4 +129,14 @@
 
 ::-webkit-scrollbar-thumb {
   @apply bg-slate-200 rounded-full hover:bg-slate-300 transition-colors;
+}
+
+@media print {
+  body {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  .no-print {
+    display: none;
+  }
 }

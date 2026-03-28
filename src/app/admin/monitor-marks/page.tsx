@@ -1,9 +1,88 @@
+'use client'
+import { useState } from "react";
+import { DataGridA3 } from "@/components/ui/DataGridA3";
+import { olevelSubjects } from "@/lib/subjects";
+import { StudentWithMarks } from "@/lib/types";
+import { Button } from "@/components/ui/button";
+
+const dummyStudents: StudentWithMarks[] = [
+  {
+    id: '1',
+    fullName: 'Abanda Herman',
+    studentIdentifier: 'GHSB/S/23/001',
+    gender: 'Male',
+    marks: {
+      '0570': { score: 85, grade: 'A', teacherId: 't1', submittedAt: new Date() },
+      '0580': { score: 92, grade: 'A', teacherId: 't2', submittedAt: new Date() },
+      '0515': { score: 78, grade: 'B', teacherId: 't3', submittedAt: new Date() },
+      '0530': { score: 65, grade: 'C', teacherId: 't4' },
+      '0550': { score: 71, grade: 'B', teacherId: 't5' },
+    }
+  },
+  {
+    id: '2',
+    fullName: 'Bongwong Faith',
+    studentIdentifier: 'GHSB/S/23/002',
+    gender: 'Female',
+    marks: {
+      '0570': { score: 95, grade: 'A', teacherId: 't1', submittedAt: new Date() },
+      '0580': { score: 88, grade: 'A', teacherId: 't2', submittedAt: new Date() },
+      '0515': { score: 81, grade: 'A', teacherId: 't3' },
+      '0530': { score: 72, grade: 'B', teacherId: 't4', submittedAt: new Date() },
+      '0550': { score: 68, grade: 'C', teacherId: 't5' },
+    }
+  },
+];
+
+const teachers = {
+  't1': { name: 'Mr. John', phone: '677112233'},
+  't2': { name: 'Ms. Jane', phone: '655998877'},
+  't3': { name: 'Mr. Peter', phone: '699887766'},
+  't4': { name: 'Ms. Mary', phone: '675443322'},
+  't5': { name: 'Mr. Paul', phone: '688776655'},
+};
+
+// Augment subjects with teacher info
+const subjectsForMonitoring = olevelSubjects.slice(0, 8).map((sub, index) => {
+  // @ts-ignore
+  const teacherKey = `t${(index % 5) + 1}`;
+  return {
+    ...sub,
+    // @ts-ignore
+    teacher: teachers[teacherKey]
+  }
+});
+
 
 export default function MonitorMarksPage() {
+  const [lockedSubjects, setLockedSubjects] = useState<Record<string, boolean>>({});
+
+  const handleLockSubject = (subjectCode: string, isLocked: boolean) => {
+    // In a real app, this would trigger a Firestore write to the `examLocks` collection.
+    setLockedSubjects(prev => ({...prev, [subjectCode]: isLocked}));
+    console.log(`Subject ${subjectCode} is now ${isLocked ? 'locked' : 'unlocked'}`);
+  }
+
   return (
-    <div>
-      <h1 className="text-2xl font-bold">Monitor Marks</h1>
-      <p className="text-muted-foreground">This page is under construction.</p>
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-2xl font-bold">Monitor Marks Submissions</h1>
+          <p className="text-muted-foreground">Track teacher submissions and lock subjects for tabulation.</p>
+        </div>
+        <Button onClick={() => window.print()}>Print Monitoring Sheet</Button>
+      </div>
+      <DataGridA3
+        mode="monitoring"
+        students={dummyStudents}
+        subjects={subjectsForMonitoring}
+        onLockSubject={handleLockSubject}
+        lockedSubjects={lockedSubjects}
+        schoolName="Government High School, Buea"
+        examTitle="GCE Mock Examination 2024"
+        schoolAddress="Buea, SWR"
+        schoolLogo="/logo.png"
+      />
     </div>
   );
 }

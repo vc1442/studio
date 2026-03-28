@@ -1,0 +1,57 @@
+'use client'
+
+import { DataGridA3 } from "@/components/ui/DataGridA3";
+import { alevelSubjects } from "@/lib/subjects";
+import { StudentWithMarks } from "@/lib/types";
+import { Button } from "@/components/ui/button";
+
+// Using A-Level specific data
+const dummyStudents: StudentWithMarks[] = [
+  {
+    id: '1',
+    fullName: 'Ngufor Peter',
+    studentIdentifier: 'GHSB/A/23/001',
+    gender: 'Male',
+    marks: {
+      '0780': { score: 88, grade: 'A' }, // PHY
+      '0715': { score: 92, grade: 'A' }, // CHEM
+      '0765': { score: 78, grade: 'B' }, // PMM
+      '0775': { score: 85, grade: 'A' }, // F.MATH
+    }
+  },
+  {
+    id: '2',
+    fullName: 'Fonguh Ashley',
+    studentIdentifier: 'GHSB/A/23/002',
+    gender: 'Female',
+    marks: {
+      '0735': { score: 95, grade: 'A' }, // LIT
+      '0760': { score: 88, grade: 'A' }, // HIST
+      '0745': { score: 81, grade: 'A' }, // FRE
+      '0790': { score: 72, grade: 'B' }, // PHILO
+    }
+  },
+];
+
+export default function ALevelBroadsheetPage() {
+  return (
+    <div className="space-y-6">
+       <div className="flex items-center justify-between no-print">
+        <div>
+          <h1 className="text-2xl font-bold">A-Level Broadsheet</h1>
+          <p className="text-muted-foreground">Master report of all student results for A-Level.</p>
+        </div>
+        <Button onClick={() => window.print()}>Print Broadsheet</Button>
+      </div>
+      <DataGridA3
+        mode="broadsheet"
+        students={dummyStudents}
+        subjects={alevelSubjects.filter(s => ['0780', '0715', '0765', '0775', '0735', '0760', '0745', '0790'].includes(s.code))}
+        schoolName="Government High School, Buea"
+        examTitle="A-Level Mock Examination 2024"
+        schoolAddress="Buea, SWR"
+        schoolLogo="/logo.png" // Replace with dynamic logo from context
+      />
+    </div>
+  );
+}

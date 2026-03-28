@@ -1,0 +1,219 @@
+'use client';
+
+import React, { useMemo } from 'react';
+import { cn } from '@/lib/utils';
+import { Checkbox } from '@/components/ui/checkbox';
+import Image from 'next/image';
+import { Subject, StudentWithMarks } from '@/lib/types';
+
+type DataGridA3Props = {
+  mode: 'broadsheet' | 'monitoring';
+  students: StudentWithMarks[];
+  subjects: Subject[];
+  schoolName: string;
+  schoolAddress: string;
+  schoolLogo: string;
+  examTitle: string;
+  onLockSubject?: (subjectCode: string, isLocked: boolean) => void;
+  lockedSubjects?: Record<string, boolean>;
+};
+
+// Helper to calculate total points for ranking
+const gradeToPoints = (grade: string) => {
+  switch (grade) {
+    case 'A': return 6;
+    case 'B': return 5;
+    case 'C': return 4;
+    case 'D': return 3;
+    case 'E': return 2;
+    case 'F': return 1;
+    default: return 0;
+  }
+};
+
+export const DataGridA3: React.FC<DataGridA3Props> = ({
+  mode,
+  students,
+  subjects,
+  schoolName,
+  schoolAddress,
+  schoolLogo,
+  examTitle,
+  onLockSubject,
+  lockedSubjects
+}) => {
+
+  const processedStudents = useMemo(() => {
+    if (mode !== 'broadsheet') return students;
+
+    const studentsWithCalcs = students.map(student => {
+      let totalScore = 0;
+      let totalSubjects = 0;
+      let totalPoints = 0;
+      const gradeCounts: Record<string, number> = { A: 0, B: 0, C: 0, D: 0, E: 0, F: 0 };
+      
+      for (const subjectCode in student.marks) {
+        const mark = student.marks[subjectCode];
+        if (mark) {
+          totalScore += mark.score;
+          totalSubjects++;
+          totalPoints += gradeToPoints(mark.grade);
+          if (gradeCounts[mark.grade] !== undefined) {
+            gradeCounts[mark.grade]++;
+          }
+        }
+      }
+      
+      const pass = (gradeCounts['F'] === 0);
+
+      return {
+        ...student,
+        totalScore,
+        averageScore: totalSubjects > 0 ? totalScore / totalSubjects : 0,
+        totalPoints,
+        gradeCounts,
+        pass
+      };
+    });
+
+    studentsWithCalcs.sort((a, b) => {
+      if (a.pass && !b.pass) return -1;
+      if (!a.pass && b.pass) return 1;
+      if (b.totalPoints !== a.totalPoints) return b.totalPoints - a.totalPoints;
+      if (b.gradeCounts.A !== a.gradeCounts.A) return b.gradeCounts.A - a.gradeCounts.A;
+      if (b.gradeCounts.B !== a.gradeCounts.B) return b.gradeCounts.B - a.gradeCounts.B;
+      if (b.gradeCounts.C !== a.gradeCounts.C) return b.gradeCounts.C - a.gradeCounts.C;
+      return a.fullName.localeCompare(b.fullName);
+    });
+
+    return studentsWithCalcs.map((s, index) => ({ ...s, rank: index + 1 }));
+
+  }, [students, mode]);
+
+
+  return (
+    <div className="bg-white p-4 print:p-0">
+      <style jsx>{`
+        @media print {
+          @page {
+            size: A3 landscape;
+            margin: 1cm;
+          }
+          .printable-area {
+            width: 100%;
+            height: 100%;
+          }
+        }
+      `}</style>
+      <div className="printable-area">
+        {/* Header Box */}
+        <div className="mb-4 border border-black p-4 flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            {schoolLogo && <Image src={schoolLogo} alt="School Logo" width={80} height={80} className="object-contain" />}
+            <div>
+              <h1 className="text-3xl font-bold uppercase">{schoolName}</h1>
+              <p className="text-sm">{schoolAddress}</p>
+            </div>
+          </div>
+          <div className="text-right">
+            <h2 className="text-2xl font-semibold">{examTitle}</h2>
+            <p className="text-sm">Date: {new Date().toLocaleDateString()}</p>
+          </div>
+        </div>
+
+        {/* Data Box */}
+        <div className="border border-black overflow-x-auto">
+          <table className="w-full text-xs border-collapse">
+            <thead className="bg-slate-100">
+              <tr className="border-b-2 border-black">
+                {/* --- Static Headers --- */}
+                <th className="sticky left-0 bg-slate-100 p-2 border-r border-slate-300">S/N</th>
+                <th className="sticky left-8 bg-slate-100 p-2 border-r-2 border-black min-w-[200px] text-left">Full Name</th>
+                {/* --- Dynamic Subject Headers --- */}
+                {subjects.map(subject => (
+                  <th key={subject.code} className="p-1 border-r border-slate-300 min-w-[70px]">
+                    {mode === 'broadsheet' ? (
+                      <div className="font-bold">{subject.abbr}</div>
+                    ) : (
+                      <div className="text-center font-semibold">
+                        <div>{subject.abbr}</div>
+                        <div className="font-mono text-[10px] text-slate-500">{subject.teacher?.phone}</div>
+                        <div className="text-[9px] font-bold text-blue-600">
+                          {students.some(s => s.marks[subject.code]?.submittedAt) ? new Date(students.find(s => s.marks[subject.code]?.submittedAt)!.marks[subject.code]!.submittedAt!).toLocaleDateString() : 'PENDING'}
+                        </div>
+                      </div>
+                    )}
+                  </th>
+                ))}
+                {/* --- Broadsheet Specific Summary Headers --- */}
+                {mode === 'broadsheet' && (
+                  <>
+                    <th className="p-2 border-l-2 border-black">Total</th>
+                    <th className="p-2 border-l border-slate-300">Average</th>
+                    <th className="p-2 border-l border-slate-300">Rank</th>
+                  </>
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {processedStudents.map((student, index) => (
+                <tr key={student.id} className="border-b border-slate-200 even:bg-slate-50">
+                  <td className="sticky left-0 bg-inherit p-2 border-r border-slate-300 text-center font-medium">{index + 1}</td>
+                  <td className="sticky left-8 bg-inherit p-2 border-r-2 border-black font-semibold whitespace-nowrap">{student.fullName}</td>
+                  {subjects.map(subject => (
+                    <td key={subject.code} className={cn(
+                      "p-2 border-r border-slate-300 text-center",
+                       student.marks[subject.code]?.grade === 'A' && mode === 'broadsheet' && 'grade-cell-a'
+                    )}>
+                      {student.marks[subject.code] ? (
+                        mode === 'broadsheet' ? (
+                          student.marks[subject.code].grade === 'A' ? (
+                            <span className='grade-circle'>{student.marks[subject.code].grade}</span>
+                          ) : (
+                            <span>{student.marks[subject.code].grade}</span>
+                          )
+                        ) : (
+                          <span className={cn(
+                            "font-bold",
+                             student.marks[subject.code].submittedAt ? 'text-green-600' : 'text-orange-500'
+                          )}>
+                            {student.marks[subject.code].score}
+                          </span>
+                        )
+                      ) : (
+                        <span className="text-slate-300">-</span>
+                      )}
+                    </td>
+                  ))}
+                   {mode === 'broadsheet' && (
+                  <>
+                    <td className="p-2 border-l-2 border-black text-center font-bold">{student.totalScore?.toFixed(0)}</td>
+                    <td className="p-2 border-l border-slate-300 text-center font-bold">{student.averageScore?.toFixed(2)}%</td>
+                    <td className="p-2 border-l border-slate-300 text-center font-bold">{student.rank}</td>
+                  </>
+                )}
+                </tr>
+              ))}
+            </tbody>
+            {mode === 'monitoring' && onLockSubject && (
+              <tfoot className="bg-slate-200">
+                <tr className="border-t-2 border-black">
+                  <td colSpan={2} className="p-2 font-bold text-right">Admin Verification (Lock):</td>
+                  {subjects.map(subject => (
+                    <td key={subject.code} className="p-2 text-center border-r border-slate-300">
+                      <Checkbox 
+                        checked={lockedSubjects?.[subject.code] || false}
+                        onCheckedChange={(checked) => onLockSubject(subject.code, !!checked)}
+                        aria-label={`Lock ${subject.name}`}
+                      />
+                    </td>
+                  ))}
+                </tr>
+              </tfoot>
+            )}
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+};

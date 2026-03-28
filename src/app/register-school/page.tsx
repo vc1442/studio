@@ -17,7 +17,8 @@ export default function RegisterSchool() {
   const [schoolName, setSchoolName] = useState('');
   const [schoolAlias, setSchoolAlias] = useState('');
   const [schoolAddress, setSchoolAddress] = useState('');
-  const [schoolLogo, setSchoolLogo] = useState<File | null>(null);
+  const [schoolLogo, setSchoolLogo] = useState<string | null>(null); // To hold base64 string
+  const [schoolLogoFile, setSchoolLogoFile] = useState<File | null>(null); // To hold file object for preview
   const [adminFullName, setAdminFullName] = useState('');
   const [adminEmail, setAdminEmail] = useState('');
   const [adminPhoneNumber, setAdminPhoneNumber] = useState('');
@@ -29,13 +30,30 @@ export default function RegisterSchool() {
 
   const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
-      setSchoolLogo(e.target.files[0]);
+      const file = e.target.files[0];
+      setSchoolLogoFile(file);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        // The result is the base64 data URL
+        setSchoolLogo(reader.result as string);
+      };
+      reader.readAsDataURL(file);
     }
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setIsLoading(true);
+
+    if (!schoolLogo) {
+      toast({
+        variant: "destructive",
+        title: "Logo Required",
+        description: "Please upload a school logo to continue.",
+      });
+      setIsLoading(false);
+      return;
+    }
 
     let user;
     try {
@@ -52,13 +70,11 @@ export default function RegisterSchool() {
       return;
     }
     
-    // TODO: Upload logo to Firebase Storage and get URL
-    const schoolLogoUrl = 'https://picsum.photos/seed/school-logo/200';
     const requestData = {
         schoolName,
         schoolAlias: schoolAlias.toLowerCase(),
         schoolAddress,
-        schoolLogoUrl,
+        schoolLogoUrl: schoolLogo, // Store the base64 data URL
         adminFullName,
         adminEmail,
         adminPhoneNumber,
@@ -133,12 +149,12 @@ export default function RegisterSchool() {
               <label htmlFor="schoolLogo" className="flex-1 cursor-pointer">
                 <div className="border-2 border-dashed border-slate-300 rounded-lg p-4 text-center hover:bg-slate-50">
                   <Upload className="mx-auto w-8 h-8 text-slate-400 mb-2" />
-                  <span className="text-sm text-slate-500">{schoolLogo ? schoolLogo.name : 'Click to upload a logo'}</span>
+                  <span className="text-sm text-slate-500">{schoolLogoFile ? schoolLogoFile.name : 'Click to upload a logo'}</span>
                 </div>
                 <Input id="schoolLogo" type="file" onChange={handleLogoChange} className="hidden" accept="image/*" />
               </label>
-              {schoolLogo && (
-                <Image src={URL.createObjectURL(schoolLogo)} alt="Logo preview" width={64} height={64} className="rounded-lg object-cover" />
+              {schoolLogoFile && (
+                <Image src={URL.createObjectURL(schoolLogoFile)} alt="Logo preview" width={64} height={64} className="rounded-lg object-cover" />
               )}
             </div>
           </div>

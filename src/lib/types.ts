@@ -33,3 +33,32 @@ export type UserProfile = {
     createdAt: Timestamp;
     updatedAt: Timestamp;
 };
+
+// For Broadsheet and Monitoring
+export type Subject = {
+  code: string;
+  name: string;
+  abbr: string;
+  teacher?: { name: string; phone: string; };
+};
+
+export type Mark = {
+  score: number;
+  grade: string;
+  teacherId?: string;
+  submittedAt?: Date;
+};
+
+export type StudentWithMarks = {
+  id: string;
+  studentIdentifier: string;
+  fullName: string;
+  gender: 'Male' | 'Female';
+  marks: {
+    [subjectCode: string]: Mark;
+  };
+  totalScore?: number;
+  averageScore?: number;
+  rank?: number;
+  pass?: boolean;
+};
