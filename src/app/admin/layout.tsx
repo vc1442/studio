@@ -85,6 +85,7 @@ export default function AdminLayout({
 }) {
   const [school, setSchool] = useState<School | null>(null);
   const { user } = useUser();
+  const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const schoolAlias = searchParams.get('school');
@@ -97,11 +98,17 @@ export default function AdminLayout({
   };
 
   const isActive = (href: string) => {
-    const currentPath = pathname + `?school=${schoolAlias}`;
-    if (href.endsWith('/dashboard?school=' + schoolAlias)) {
-        return currentPath === `/admin?school=${schoolAlias}`;
+    const hrefPathname = href.split('?')[0];
+
+    // The dashboard is a special case at the root of the admin section.
+    // It's active only if the current pathname is exactly '/admin' or '/admin/'.
+    if (hrefPathname === '/admin') {
+      return pathname === '/admin' || pathname === '/admin/';
     }
-    return currentPath.startsWith(href);
+
+    // For all other pages, check if the current pathname starts with the link's pathname.
+    // This correctly handles nested routes.
+    return pathname.startsWith(hrefPathname);
   };
   
   const menuItems = [
@@ -136,7 +143,11 @@ export default function AdminLayout({
               <SidebarMenu>
                 {menuItems.map(item => (
                   <SidebarMenuItem key={item.href}>
-                    <SidebarMenuButton href={item.href} isActive={isActive(item.href)} tooltip={item.label}>
+                    <SidebarMenuButton 
+                      onClick={() => router.push(item.href)}
+                      isActive={isActive(item.href)} 
+                      tooltip={item.label}
+                    >
                       <item.icon className="w-4 h-4" />
                       <span>{item.label}</span>
                     </SidebarMenuButton>
