@@ -159,11 +159,11 @@ export default function TeacherRegisterPage() {
                                 <FormItem className="flex flex-row items-start space-x-3 space-y-0">
                                   <FormControl>
                                     <Checkbox
-                                      checked={field.value?.includes(subject.name)}
+                                      checked={field.value?.includes(subject.code)}
                                       onCheckedChange={(checked) => {
                                         return checked
-                                          ? field.onChange([...field.value, subject.name])
-                                          : field.onChange(field.value?.filter((value) => value !== subject.name));
+                                          ? field.onChange([...field.value, subject.code])
+                                          : field.onChange(field.value?.filter((value) => value !== subject.code));
                                       }}
                                     />
                                   </FormControl>
@@ -186,11 +186,11 @@ export default function TeacherRegisterPage() {
                                 <FormItem className="flex flex-row items-start space-x-3 space-y-0">
                                   <FormControl>
                                     <Checkbox
-                                      checked={field.value?.includes(subject.name)}
+                                      checked={field.value?.includes(subject.code)}
                                       onCheckedChange={(checked) => {
                                         return checked
-                                          ? field.onChange([...field.value, subject.name])
-                                          : field.onChange(field.value?.filter((value) => value !== subject.name));
+                                          ? field.onChange([...field.value, subject.code])
+                                          : field.onChange(field.value?.filter((value) => value !== subject.code));
                                       }}
                                     />
                                   </FormControl>
