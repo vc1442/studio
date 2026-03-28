@@ -7,25 +7,30 @@ service cloud.firestore {
       return request.auth != null;
     }
 
-    function isDeveloper() {
-      return isSignedIn() && exists(/databases/$(database)/documents/roles_developer/$(request.auth.uid));
+    // Correctly checks the superAdmins collection as per user instructions.
+    function isSuperAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/superAdmins/$(request.auth.uid));
     }
-
+    
+    // This rule is the FIX. It allows a user to read their own role document,
+    // which is what the developer portal needs to do on load.
+    match /superAdmins/{userId} {
+      allow get: if isSignedIn() && request.auth.uid == userId;
+      // Only other super admins can see the whole list or make changes.
+      allow list, write, delete: if isSuperAdmin();
+    }
+    
+    // School requests can be created by any signed-in user.
     match /schoolRequests/{schoolRequestId} {
       allow create: if isSignedIn();
-      allow read, update, delete: if isDeveloper();
+      // Only super admins can approve, view, or delete them.
+      allow read, update, delete: if isSuperAdmin();
     }
     
-    match /roles_developer/{userId} {
-      // A user can read their own developer role document.
-      // Only other developers can list, create, update, or delete roles.
-      allow get: if isSignedIn() && request.auth.uid == userId;
-      allow list, create, update, delete: if isDeveloper();
-    }
-    
-    // Fallback for any other path not explicitly defined
-    match /{document=**} {
-      allow read, write: if isDeveloper();
+    // Fallback for any other path not explicitly defined in more specific rules.
+    // Only superAdmins have access to other collections by default.
+    match /{path=**}/documents/{document=**} {
+      allow read, write: if isSuperAdmin();
     }
   }
 }
