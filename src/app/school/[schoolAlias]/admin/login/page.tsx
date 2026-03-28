@@ -46,7 +46,7 @@ export default function AdminLoginPage() {
         description: "Redirecting to your dashboard...",
       });
 
-      router.push(`/admin?school=${schoolAlias}`);
+      router.push(`/admin?school=${schoolAlias.toLowerCase()}`);
 
     } catch (error: any) {
       console.error("Login failed:", error);

@@ -27,7 +27,7 @@ function AuthGuard({ children, setSchool }: { children: React.ReactNode, setScho
   const { user, isUserLoading } = useUser();
   const router = useRouter();
   const searchParams = useSearchParams();
-  const schoolAlias = searchParams.get('school');
+  const schoolAlias = searchParams.get('school')?.toLowerCase();
   const firestore = useFirestore();
 
   // Fetch Admin Role
@@ -61,8 +61,8 @@ function AuthGuard({ children, setSchool }: { children: React.ReactNode, setScho
     const userIsAdminForSchool = adminRole && adminRole.schoolAlias === schoolAlias;
     if (!userIsAdminForSchool) {
       console.warn("Access denied. User is not an admin for this school or role mismatch.");
-      // Maybe sign out and redirect to a generic error page or home
-      signOut(getAuth()).finally(() => router.replace('/'));
+      // Redirect back to the login page for that school instead of logging out completely.
+      router.replace(schoolAlias ? `/school/${schoolAlias}/admin/login` : '/');
       return;
     }
     
