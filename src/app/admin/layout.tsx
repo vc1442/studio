@@ -2,7 +2,7 @@
 
 import { useUser, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
 import { useRouter, useSearchParams, usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { doc } from 'firebase/firestore';
 import Image from 'next/image';
 import { SidebarProvider, Sidebar, SidebarTrigger, SidebarHeader, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton, SidebarFooter } from '@/components/ui/sidebar';
@@ -28,21 +28,10 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
   const searchParams = useSearchParams();
   const firestore = useFirestore();
 
-  // We need to wait for the searchParams to be ready.
-  // A loading state helps prevent premature checks.
-  const [isParamsReady, setIsParamsReady] = useState(false);
-  const [schoolAlias, setSchoolAlias] = useState<string | null>(null);
-
-  useEffect(() => {
-    const alias = searchParams.get('school');
-    if (alias) {
-      setSchoolAlias(alias);
-      setIsParamsReady(true);
-    } else {
-        // If there's no alias in the params at all, we can consider it "ready"
-        setIsParamsReady(true); 
-    }
-  }, [searchParams]);
+  // Directly read the school alias.
+  // This will be null if the param is missing.
+  // The component will re-render when searchParams are available client-side.
+  const schoolAlias = searchParams.get('school');
 
   const adminRoleRef = useMemoFirebase(() => {
     if (!user || !firestore) return null;
@@ -51,80 +40,46 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
 
   const { data: adminRole, isLoading: isRoleLoading, error: roleError } = useDoc(adminRoleRef);
   
-  // Clean, sequential redirection logic inside a useEffect hook.
-  useEffect(() => {
-    // Don't do anything until all initial data is loaded.
-    if (isUserLoading || !isParamsReady) {
-      return; 
-    }
-
-    // After loading, if there's no alias, it's an invalid URL. Go home.
-    if (!schoolAlias) {
-      console.log("AuthGuard: No school alias in URL. Redirecting home.");
-      router.replace(`/`);
-      return;
-    }
-
-    // If there's an alias but no user, go to the login page for that school.
-    if (!user) {
-      console.log("AuthGuard: No user found. Redirecting to login.");
-      router.replace(`/school/${schoolAlias}/admin/login`);
-      return;
-    }
-    
-    // If we have a user and alias, but are still waiting for the role, do nothing yet.
-    if (isRoleLoading) {
-        return;
-    }
-
-    // Now we have all data. Perform final checks.
-    if (roleError) {
-      console.error("AuthGuard: Permission error fetching admin role.", roleError);
-      router.replace(`/school/${schoolAlias}/admin/login`);
-      return;
-    }
-    
-    if (!adminRole) {
-      console.warn(`AuthGuard: Access Denied. Reason: Admin role document not found for UID: ${user.uid}`);
-      router.replace(`/school/${schoolAlias}/admin/login`);
-      return;
-    }
-    
-    const dbSchoolAlias = adminRole.schoolAlias?.trim().toLowerCase();
-    const urlSchoolAlias = schoolAlias.trim().toLowerCase();
-
-    if (dbSchoolAlias !== urlSchoolAlias) {
-      console.warn("AuthGuard: Access Denied. Reason: Alias mismatch.", { urlAlias: urlSchoolAlias, dbAlias: dbSchoolAlias });
-      router.replace(`/school/${schoolAlias}/admin/login`);
-      return;
-    }
-
-  }, [user, isUserLoading, adminRole, isRoleLoading, roleError, schoolAlias, isParamsReady, router]);
-
-  // --- Rendering Logic ---
-
-  // Unified loading state while we wait for auth and URL params.
-  if (isUserLoading || !isParamsReady) {
+  // Centralized loading check.
+  // We are loading if the user is loading, OR if the school alias from the URL isn't available yet.
+  if (isUserLoading || !schoolAlias) {
     return <div className="flex h-screen items-center justify-center">Initializing Admin Portal...</div>;
   }
+
+  // If user is loaded and alias is present, but no user is logged in, redirect to login.
+  if (!user) {
+    router.replace(`/school/${schoolAlias}/admin/login`);
+    return <div className="flex h-screen items-center justify-center">Redirecting to login...</div>;
+  }
+
+  // If user is logged in, but we are still fetching their role, show a verification message.
+  if (isRoleLoading) {
+    return <div className="flex h-screen items-center justify-center">Verifying permissions...</div>;
+  }
   
-  // Show loading state while fetching the admin role.
-  if (user && schoolAlias && isRoleLoading) {
-     return <div className="flex h-screen items-center justify-center">Verifying permissions...</div>;
+  // If there was an error fetching the role, or the role doesn't exist, deny access.
+  if (roleError || !adminRole) {
+    console.error("AuthGuard: Permission error or role not found.", roleError);
+    router.replace(`/school/${schoolAlias}/admin/login`);
+    return <div className="flex h-screen items-center justify-center">Access Denied. Redirecting...</div>;
   }
 
-  // If all checks passed and we have the data, render the children.
-  if (user && adminRole && schoolAlias && adminRole.schoolAlias.trim().toLowerCase() === schoolAlias.trim().toLowerCase()) {
-    return <>{children}</>;
-  }
+  // Finally, check if the role's school alias matches the URL.
+  const dbSchoolAlias = adminRole.schoolAlias?.trim().toLowerCase();
+  const urlSchoolAlias = schoolAlias.trim().toLowerCase();
 
-  // Fallback state to show while the redirect is in flight.
-  return <div className="flex h-screen items-center justify-center">Access Denied. Redirecting...</div>;
+  if (dbSchoolAlias !== urlSchoolAlias) {
+    console.warn("AuthGuard: Access Denied. Alias mismatch.");
+    router.replace(`/school/${schoolAlias}/admin/login`);
+    return <div className="flex h-screen items-center justify-center">Access Denied. Redirecting...</div>;
+  }
+  
+  // If all checks pass, render the protected content.
+  return <>{children}</>;
 }
 
 
 function AdminPageContent({ children }: { children: React.ReactNode }) {
-  const [school, setSchool] = useState<School | null>(null);
   const { user } = useUser();
   const router = useRouter();
   const pathname = usePathname();
@@ -137,11 +92,7 @@ function AdminPageContent({ children }: { children: React.ReactNode }) {
   }, [schoolAlias, firestore]);
   const { data: schoolData, isLoading: isSchoolLoading } = useDoc<School>(schoolRef);
 
-  useEffect(() => {
-    if (schoolData) {
-      setSchool(schoolData);
-    }
-  }, [schoolData]);
+  const school = schoolData || null;
 
   const handleLogout = () => {
     const auth = getAuth();
