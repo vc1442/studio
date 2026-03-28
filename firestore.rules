@@ -42,7 +42,7 @@ service cloud.firestore {
 
     // School profiles are public to view, but only updatable by their admin or a developer.
     match /schools/{schoolAlias} {
-      allow read: if isSignedIn();
+      allow read: if true; // Public read access is needed to verify alias from homepage.
       allow update: if isAdminForSchool(schoolAlias) || isDeveloper();
     }
     
