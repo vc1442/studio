@@ -31,7 +31,6 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
   const schoolAlias = searchParams.get('school');
 
   const adminRoleRef = useMemoFirebase(() => {
-    // Return null if we don't have the user object yet. useDoc will handle the null case.
     if (!user) return null;
     return doc(firestore, 'roles_admin', user.uid);
   }, [user, firestore]);
@@ -40,8 +39,15 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
   
   // ---- All hooks have been called. Now we can perform conditional rendering & redirects. ----
 
-  if (isUserLoading || !schoolAlias) {
+  if (isUserLoading) {
     return <div className="flex h-screen items-center justify-center">Initializing Admin Portal...</div>;
+  }
+
+  // After user loading is complete, check for school alias.
+  // If it's missing, the user landed on /admin without the proper query param.
+  if (!schoolAlias) {
+    router.replace(`/`);
+    return <div className="flex h-screen items-center justify-center">Invalid access. Redirecting home...</div>;
   }
 
   if (!user) {
