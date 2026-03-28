@@ -208,33 +208,31 @@ export default function Home() {
 
       {/* Navigation */}
       <nav className={`fixed top-0 w-full z-[100] transition-all duration-500 ${scrolled ? "glass py-2 border-b-brand-100" : "bg-transparent py-4"}`}>
-        <div className="max-w-7xl mx-auto px-6 grid grid-cols-3 items-center">
+        <div className="max-w-7xl mx-auto px-6 flex items-center justify-between">
           {/* Left: Logo */}
-          <div className="flex justify-start">
-            <div className="flex items-center gap-3 group cursor-pointer" onClick={() => router.push('/')}>
-              <div className="w-12 h-12 rounded-xl overflow-hidden flex items-center justify-center shadow-xl shadow-brand-500/10 group-hover:scale-105 transition-all duration-500">
-                {logoImage && <Image src={logoImage.imageUrl} alt="Logo" width={200} height={200} className="w-full h-full object-cover" data-ai-hint={logoImage.imageHint} />}
-              </div>
-              <div className="flex flex-col -gap-1">
-                <span className="text-xl font-black tracking-tighter text-slate-900 leading-none">
-                  BlingsMock
-                </span>
-                <span className="text-[8px] font-black tracking-[0.3em] text-brand-600 uppercase leading-none">
-                  Digital Vaults
-                </span>
-              </div>
+          <div className="flex items-center gap-3 group cursor-pointer" onClick={() => router.push('/')}>
+            <div className="w-12 h-12 rounded-xl overflow-hidden flex items-center justify-center shadow-xl shadow-brand-500/10 group-hover:scale-105 transition-all duration-500">
+              {logoImage && <Image src={logoImage.imageUrl} alt="Logo" width={200} height={200} className="w-full h-full object-cover" data-ai-hint={logoImage.imageHint} />}
+            </div>
+            <div className="flex flex-col -gap-1">
+              <span className="text-xl font-black tracking-tighter text-slate-900 leading-none">
+                BlingsMock
+              </span>
+              <span className="text-[8px] font-black tracking-[0.3em] text-brand-600 uppercase leading-none">
+                Digital Vaults
+              </span>
             </div>
           </div>
 
           {/* Center: Desktop Nav */}
-          <div className="hidden lg:flex items-center justify-center gap-4">
-            <Button variant="outline" size="sm" className="font-semibold" onClick={() => handlePortalModalOpen('teacher')}>{t.nav.teachers}</Button>
-            <Button variant="outline" size="sm" className="font-semibold" onClick={() => handlePortalModalOpen('parent')}>{t.nav.parents}</Button>
-            <Button variant="outline" size="sm" className="font-semibold" onClick={() => router.push('/register-school')}>{lang === 'en' ? 'REGISTER SCHOOL' : 'ENREGISTRER ÉCOLE'}</Button>
+          <div className="hidden lg:flex flex-1 justify-center items-center gap-4">
+            <Button variant="ghost" size="sm" className="font-semibold" onClick={() => handlePortalModalOpen('teacher')}>{t.nav.teachers}</Button>
+            <Button variant="ghost" size="sm" className="font-semibold" onClick={() => handlePortalModalOpen('parent')}>{t.nav.parents}</Button>
+            <Button variant="outline" size="sm" className="font-semibold rounded-full" onClick={() => router.push('/register-school')}>{lang === 'en' ? 'REGISTER SCHOOL' : 'ENREGISTRER ÉCOLE'}</Button>
           </div>
           
           {/* Right: Auth State & Lang */}
-          <div className="hidden lg:flex items-center justify-end gap-3">
+          <div className="flex items-center justify-end gap-3">
             {user ? (
                 <div className="flex items-center gap-3">
                     <div className="text-right">
@@ -251,13 +249,11 @@ export default function Home() {
              <Button variant="ghost" size="icon" onClick={toggleLang} className="text-slate-500 hover:bg-slate-100 w-9 h-9">
               <Globe className="w-5 h-5"/>
             </Button>
-          </div>
-
-          {/* Mobile Toggle */}
-          <div className="flex items-center justify-end gap-4 lg:hidden col-start-3">
-            <button className="p-2 text-slate-600 hover:text-blue-600" onClick={() => setIsMenuOpen(!isMenuOpen)}>
-              {isMenuOpen ? <X /> : <Menu />}
-            </button>
+             <div className="lg:hidden">
+                <button className="p-2 text-slate-600 hover:text-blue-600" onClick={() => setIsMenuOpen(!isMenuOpen)}>
+                    {isMenuOpen ? <X /> : <Menu />}
+                </button>
+             </div>
           </div>
         </div>
       </nav>
@@ -722,7 +718,7 @@ export default function Home() {
               <div className="w-1.5 h-1.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
               © {currentYear} BlingsMock Vaults. {t.footer.rights}
             </div>
-            <div onClick={handleFingerprintClick} className="cursor-pointer" title="Dev Login">
+            <div onClick={handleFingerprintClick} className="cursor-pointer" title="Dev Login (4 clicks)">
               <Fingerprint className="w-6 h-6 text-slate-300 hover:text-brand-600 transition-colors"/>
             </div>
             <div className="flex flex-wrap justify-center gap-8">

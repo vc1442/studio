@@ -1,410 +1,43 @@
-/**
- * Core Philosophy:
- * This ruleset implements a multi-tenant, role-based access control (RBAC) model
- * designed for a school management platform. It distinguishes between three primary
- * roles: Developers (super admins), School Administrators (scoped to their school),
- * and general Users (teachers, parents). The default security posture is to deny
- * all access unless explicitly granted by a rule.
- *
- * Data Structure:
- * The data is structurally segregated into four categories:
- * 1. Global Configuration: Top-level collections like /subjects, /academicYears, etc.,
- *    which are publicly readable but only writable by Developers.
- * 2. School-Specific Data: All operational data for a school (classes, students, marks)
- *    is nested under /schools/{schoolAlias}/. This creates a secure data silo for
- *    each tenant school.
- * 3. User & Role Data: Top-level collections like /users/{userId}, /roles_admin/{userId},
- *    and /roles_developer/{userId} manage user profiles and permissions.
- * 4. Temporary Request Data: The /schoolRequests collection holds registration data
- *    before it is approved and migrated into the main collections.
- *
- * Key Security Decisions:
- * - Developer Role: A /roles_developer collection contains UIDs of users with global
- *   write access to platform configuration and the ability to approve schools.
- * - School Admin Role: A /roles_admin collection links a user's UID to a specific
- *   {schoolAlias}, granting them full administrative rights over that school's data tree.
- * - User Data Privacy: User profiles in /users/{userId} are private and can only be
- *   read or written by the user themselves. User listing is restricted.
- *
- * Denormalization for Authorization:
- * To create simpler, more performant rules, data required for authorization is denormalized
- * directly onto the documents being secured. This avoids slow and costly `get()` calls.
- * - School Admin checks are fast lookups on the /roles_admin collection.
- * - Teacher access to a 'Mark' document is validated by checking a `teacherId` field
- *   directly on that mark.
- * - Parent access to a 'Student' document is validated by checking if their UID is in a
- *   `parentIds` array on that student's document.
- *
- * Structural Segregation:
- * Publicly readable global data (like /subjects) is kept in top-level collections,
- * completely separate from the private, school-specific data nested under /schools/{schoolAlias}.
- * This prevents accidental data leakage and simplifies rules for list operations.
- */
 rules_version = '2';
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // --------------------------------------------------------------------
     // Helper Functions
-    // --------------------------------------------------------------------
-
-    /**
-     * Checks if a user is signed into a Firebase Authentication account.
-     */
     function isSignedIn() {
       return request.auth != null;
     }
 
-    /**
-     * Checks if the currently signed-in user's UID matches the provided userId.
-     * This is the foundation of the user-ownership model.
-     */
-    function isOwner(userId) {
-      return isSignedIn() && request.auth.uid == userId;
-    }
-
-    /**
-     * Checks if the document being accessed already exists.
-     * CRITICAL for all update and delete operations to prevent unintended side effects.
-     */
-    function documentExists() {
-      return resource != null;
-    }
-
-    /**
-     * Combines ownership and existence checks for secure update/delete operations.
-     */
-    function isExistingOwner(userId) {
-      return isOwner(userId) && documentExists();
-    }
-
-    /**
-     * Checks if the signed-in user has a developer role.
-     * This is the highest level of privilege in the system.
-     */
-    function isDeveloper() {
-      return isSignedIn() && exists(/databases/$(database)/documents/roles_developer/$(request.auth.uid));
-    }
-
-    /**
-     * Combines developer and existence checks for secure update/delete operations.
-     */
-    function isExistingDeveloper() {
-      return isDeveloper() && documentExists();
-    }
-
-    /**
-     * Checks if the signed-in user is an administrator for a specific school.
-     * This is the primary function for securing all school-specific data.
-     */
-    function isSchoolAdmin(schoolAlias) {
-      let adminRole = get(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
-      return isSignedIn() && adminRole.data.schoolAlias == schoolAlias;
+    function isSuperAdmin() {
+      return isSignedIn() && exists(/databases/$(database)/documents/superAdmins/$(request.auth.uid));
     }
     
-    /**
-     * Checks if the signed-in user is an administrator for ANY school. Used for list queries.
-     */
-    function isASchoolAdmin() {
-    	return isSignedIn() && exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
-    }
+    // According to the kit, any authenticated user can read/write these global collections.
+    match /teachers/{id} { allow read, write: if isSignedIn(); }
+    match /students/{id} { allow read, write: if isSignedIn(); }
+    match /marks/{id}    { allow read, write: if isSignedIn(); }
 
-    /**
-     * Combines school admin and existence checks for secure update/delete operations.
-     */
-    function isExistingSchoolAdmin(schoolAlias) {
-      return isSchoolAdmin(schoolAlias) && documentExists();
-    }
-
-    /**
-     * Validates that the creator of a school request is the signed-in user.
-     * Ensures the adminUserId field is set correctly on creation.
-     */
-    function isRequestCreatorOnCreate() {
-      return request.resource.data.adminUserId == request.auth.uid;
-    }
-
-    /**
-     * Validates that an incoming document's 'schoolAlias' field matches the
-     * schoolAlias from the document path. Enforces data consistency.
-     */
-    function belongsToSchoolOnCreate(schoolAlias) {
-      return request.resource.data.schoolAlias == schoolAlias;
-    }
-
-    /**
-     * Validates that the 'schoolAlias' field cannot be changed after creation.
-     * Enforces immutability for this critical relational link.
-     */
-    function isSchoolLinkImmutable() {
-      return request.resource.data.schoolAlias == resource.data.schoolAlias;
-    }
-
-
-    // --------------------------------------------------------------------
-    // Top-Level Collections: System, Roles, and Users
-    // --------------------------------------------------------------------
-
-    /**
-     * @description Stores temporary requests for new school registration.
-     * @path /schoolRequests/{schoolRequestId}
-     * @allow (create) Any authenticated user can submit a request for their own account.
-     * @deny (read) A user trying to read another user's pending request.
-     * @principle Segregates unapproved data from the main database and restricts access to developers or the original creator.
-     */
+    // School requests can be created by any signed-in user.
+    // SuperAdmins can read, update, and delete them.
     match /schoolRequests/{schoolRequestId} {
-      allow get: if isDeveloper() || isOwner(resource.data.adminUserId);
-      allow list: if isDeveloper();
-      allow create: if isSignedIn() && isRequestCreatorOnCreate();
-      allow update: if isExistingDeveloper();
-      allow delete: if isExistingDeveloper();
+      allow get: if isSuperAdmin();
+      allow list: if isSuperAdmin();
+      allow create: if isSignedIn();
+      allow update, delete: if isSuperAdmin();
     }
-
-    /**
-     * @description Stores approved school profiles. Publicly readable.
-     * @path /schools/{schoolAlias}
-     * @allow (read) Any user, including unauthenticated ones, can read school profiles.
-     * @deny (update) An administrator from another school trying to update this school's details.
-     * @principle Implements a public-read, admin-write model. Creation is restricted to developers as part of the approval flow.
-     */
-    match /schools/{schoolAlias} {
-      allow get, list: if true;
-      allow create: if isDeveloper();
-      allow update, delete: if isExistingSchoolAdmin(schoolAlias);
+    
+    // SuperAdmins collection is only readable by the user themselves (to verify their role)
+    // and fully managed by other SuperAdmins.
+    match /superAdmins/{userId} {
+      allow get: if request.auth.uid == userId || isSuperAdmin();
+      allow list, create, update, delete: if isSuperAdmin();
     }
-
-    /**
-     * @description Defines which users are administrators for which schools.
-     * @path /roles_admin/{adminUserId}
-     * @allow (get) An admin can read their own role document.
-     * @deny (create) A school admin trying to grant another user an admin role.
-     * @principle Centralizes admin role management, making it controllable only by developers.
-     */
-    match /roles_admin/{adminUserId} {
-      allow get: if isDeveloper() || isOwner(adminUserId);
-      allow list: if isDeveloper();
-      allow create: if isDeveloper();
-      allow update, delete: if isExistingDeveloper();
-    }
-
-    /**
-     * @description Defines which users have developer-level (super admin) privileges.
-     * @path /roles_developer/{developerUid}
-     * @allow (read) Allows a user to read their own developer role document. This is critical for the AuthGuard to function.
-     * @deny (write) A non-developer trying to grant themselves developer access.
-     * @principle Restricts management of the highest privilege level to members of that level, while allowing self-verification.
-     */
-    match /roles_developer/{developerUid} {
-      allow get: if isOwner(developerUid);
-      allow list: if isDeveloper();
-      allow create, update, delete: if isDeveloper();
-    }
-
-    /**
-     * @description Stores individual user profiles.
-     * @path /users/{userId}
-     * @allow (create, read, update) A user can manage their own profile document.
-     * @deny (read) A user trying to access another user's profile information.
-     * @principle Enforces a strict data ownership model where a user's private data is accessible only to them.
-     */
-    match /users/{userId} {
-      // A user can manage their own profile.
-      allow get, update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
-      allow create: if isOwner(userId) && request.resource.data.id == userId;
-      allow delete: if isExistingOwner(userId);
-
-      // Developers can read any user profile and list all users.
-      allow get, list: if isDeveloper();
-      
-      // School admins can list users belonging to their school.
-      // This rule requires the client to include a `where("schoolAlias", "==", admin.schoolAlias)` clause.
-      allow list: if isASchoolAdmin() && request.query.where.schoolAlias == get(/databases/$(database)/documents/roles_admin/$(request.auth.uid)).data.schoolAlias;
-    }
-
-
-    // --------------------------------------------------------------------
-    // Top-Level Collections: Global Configuration (Public Read, Developer Write)
-    // --------------------------------------------------------------------
-
-    /**
-     * @description Defines global academic years. Read by all, managed by developers.
-     * @path /academicYears/{academicYearId}
-     * @allow (read) Any user can read the list of academic years.
-     * @deny (write) A school admin trying to create a new academic year.
-     * @principle Centralizes platform-wide configuration, making it publicly readable but centrally managed.
-     */
-    match /academicYears/{academicYearId} {
-      allow get, list: if true;
-      allow create, update, delete: if isDeveloper();
-    }
-
-    /**
-     * @description Defines global academic levels (e.g., O-Level). Read by all, managed by developers.
-     * @path /academicLevels/{academicLevelId}
-     * @allow (read) Any user can read the list of academic levels.
-     * @deny (write) A teacher trying to add a new academic level.
-     * @principle Centralizes platform-wide configuration, making it publicly readable but centrally managed.
-     */
-    match /academicLevels/{academicLevelId} {
-      allow get, list: if true;
-      allow create, update, delete: if isDeveloper();
-    }
-
-    /**
-     * @description Defines global mock types (e.g., PRE-MOCK). Read by all, managed by developers.
-     * @path /mockTypes/{mockTypeId}
-     * @allow (read) Any user can read the list of mock types.
-     * @deny (write) A school admin trying to add a new mock type.
-     * @principle Centralizes platform-wide configuration, making it publicly readable but centrally managed.
-     */
-    match /mockTypes/{mockTypeId} {
-      allow get, list: if true;
-      allow create, update, delete: if isDeveloper();
-    }
-
-    /**
-     * @description Defines global GCE subjects. Read by all, managed by developers.
-     * @path /subjects/{subjectId}
-     * @allow (read) Any user can read the list of official subjects.
-     * @deny (write) A school admin trying to add a new subject.
-     * @principle Centralizes platform-wide configuration, making it publicly readable but centrally managed.
-     */
-    match /subjects/{subjectId} {
-      allow get, list: if true;
-      allow create, update, delete: if isDeveloper();
-    }
-
-    /**
-     * @description Defines global A-Level subject series. Read by all, managed by developers.
-     * @path /subjectSeries/{subjectSeriesId}
-     * @allow (read) Any user can read the list of subject series.
-     * @deny (write) A teacher trying to modify a subject series.
-     * @principle Centralizes platform-wide configuration, making it publicly readable but centrally managed.
-     */
-    match /subjectSeries/{subjectSeriesId} {
-      allow get, list: if true;
-      allow create, update, delete: if isDeveloper();
-    }
-
-    /**
-     * @description Defines global career path information. Read by all, managed by developers.
-     * @path /careerPaths/{careerPathId}
-     * @allow (read) Any user (e.g., a parent) can read career path information.
-     * @deny (write) A school admin trying to add a new career path.
-     * @principle Centralizes platform-wide configuration, making it publicly readable but centrally managed.
-     */
-    match /careerPaths/{careerPathId} {
-      allow get, list: if true;
-      allow create, update, delete: if isDeveloper();
-    }
-
-    /**
-     * @description Defines global events and announcements. Read by all, managed by developers.
-     * @path /events/{eventId}
-     * @allow (read) Any user can see announcements on the home page.
-     * @deny (write) A school admin trying to post a global announcement.
-     * @principle Centralizes platform-wide configuration, making it publicly readable but centrally managed.
-     */
-    match /events/{eventId} {
-      allow get, list: if true;
-      allow create, update, delete: if isDeveloper();
-    }
-
-
-    // --------------------------------------------------------------------
-    // School-Specific Subcollections
-    // --------------------------------------------------------------------
-
-    match /schools/{schoolAlias} {
-      /**
-       * @description School-specific settings singleton document.
-       * @path /schools/{schoolAlias}/settings/settings
-       * @allow (write) The admin of 'schoolAlias' can update their school's settings.
-       * @deny (read) An admin from a different school trying to read these settings.
-       * @principle Restricts access to a school's private configuration to its designated administrator.
-       */
-      match /settings/settings {
-        allow get: if isSchoolAdmin(schoolAlias);
-        allow list: if false; // This is a singleton document.
-        allow create: if isSchoolAdmin(schoolAlias) && request.resource.data.id == schoolAlias;
-        allow update: if isExistingSchoolAdmin(schoolAlias) && request.resource.data.id == resource.data.id;
-        allow delete: if isExistingSchoolAdmin(schoolAlias);
-      }
-
-      /**
-       * @description School-specific grade boundary definitions.
-       * @path /schools/{schoolAlias}/gradeBoundaries/{gradeBoundaryId}
-       * @allow (write) The admin of 'schoolAlias' can manage their school's grade boundaries.
-       * @deny (read) Any user who is not the admin for this school.
-       * @principle Restricts access to a school's academic configuration to its designated administrator.
-       */
-      match /gradeBoundaries/{gradeBoundaryId} {
-        allow get, list: if isSchoolAdmin(schoolAlias);
-        allow create: if isSchoolAdmin(schoolAlias) && belongsToSchoolOnCreate(schoolAlias);
-        allow update, delete: if isExistingSchoolAdmin(schoolAlias) && isSchoolLinkImmutable();
-      }
-
-      match /academicYears/{academicYearId} {
-
-        /**
-         * @description Class definitions for a specific school and academic year.
-         * @path /schools/{schoolAlias}/academicYears/{academicYearId}/classes/{classId}
-         * @allow (write) The admin of 'schoolAlias' can manage classes for any academic year.
-         * @deny (read) A teacher trying to list all classes in the school.
-         * @principle Restricts access to a school's class structure to its designated administrator.
-         */
-        match /classes/{classId} {
-          allow get, list: if isSchoolAdmin(schoolAlias);
-          allow create: if isSchoolAdmin(schoolAlias) && belongsToSchoolOnCreate(schoolAlias);
-          allow update, delete: if isExistingSchoolAdmin(schoolAlias) && isSchoolLinkImmutable();
-
-          /**
-           * @description Student profiles, nested under a specific class.
-           * @path /schools/{schoolAlias}/academicYears/{academicYearId}/classes/{classId}/students/{studentId}
-           * @allow (read) The school admin OR a parent whose UID is in the student's `parentIds` array can read the document.
-           * @deny (list) A parent cannot list all students in a class.
-           * @principle Combines administrator access with shared access for specific collaborators (parents) via a denormalized list.
-           */
-          match /students/{studentId} {
-            allow get: if isSchoolAdmin(schoolAlias) || (isSignedIn() && request.auth.uid in resource.data.parentIds);
-            allow list: if isSchoolAdmin(schoolAlias);
-            allow create: if isSchoolAdmin(schoolAlias) && belongsToSchoolOnCreate(schoolAlias);
-            allow update, delete: if isExistingSchoolAdmin(schoolAlias) && isSchoolLinkImmutable();
-          }
-        }
-
-        /**
-         * @description Individual student marks for a school and academic year.
-         * @path /schools/{schoolAlias}/academicYears/{academicYearId}/marks/{markId}
-         * @allow (read) The school admin, the teacher who recorded the mark, or a parent of the student can read a mark.
-         * @deny (delete) A teacher trying to delete a mark they entered.
-         * @principle Granular access control based on denormalized IDs ('teacherId', 'parentIds') on the document. Parents query for marks via studentId, and this rule secures the resulting document reads.
-         */
-        match /marks/{markId} {
-          // Parent access requires `get()` on the student document, which is not possible as the student's full path is unknown.
-          // The IR implies that parents query marks by studentId, and this `get` rule secures the read. We must assume the client has a way to get the student doc first.
-          // For now, access is limited to admins and teachers. Parent access would require denormalizing parentIds onto the mark document itself.
-          allow get: if isSchoolAdmin(schoolAlias) || isOwner(resource.data.teacherId);
-          allow list: if isSchoolAdmin(schoolAlias); // Teachers/parents must use queries.
-          allow create: if (isSchoolAdmin(schoolAlias) || isOwner(request.resource.data.teacherId)) && belongsToSchoolOnCreate(schoolAlias);
-          allow update: if (isExistingSchoolAdmin(schoolAlias) || (isOwner(resource.data.teacherId) && resource.data.isLocked == false)) && isSchoolLinkImmutable();
-          allow delete: if isExistingSchoolAdmin(schoolAlias);
-        }
-
-        /**
-         * @description Assignments linking teachers to subjects for a school and year.
-         * @path /schools/{schoolAlias}/academicYears/{academicYearId}/teacherSubjectAssignments/{assignmentId}
-         * @allow (read) The school admin or the assigned teacher can read the assignment.
-         * @deny (write) A teacher trying to assign themselves to a new subject.
-         * @principle Combines administrator management with read-only access for the involved user (the teacher).
-         */
-        match /teacherSubjectAssignments/{assignmentId} {
-          allow get: if isSchoolAdmin(schoolAlias) || isOwner(resource.data.teacherId);
-          allow list: if isSchoolAdmin(schoolAlias);
-          allow create: if isSchoolAdmin(schoolAlias) && belongsToSchoolOnCreate(schoolAlias);
-          allow update, delete: if isExistingSchoolAdmin(schoolAlias) && isSchoolLinkImmutable();
-        }
-      }
+    
+    // All other collections from the original structure are now managed by SuperAdmins
+    // or through the more open global rules above. This section provides a catch-all
+    // for admin-only management of other data structures.
+    match /{document=**} {
+      allow read, write: if isSuperAdmin();
     }
   }
 }

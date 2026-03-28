@@ -3,12 +3,12 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { Mail, Lock, Bot } from 'lucide-react';
+import { Mail, Lock, Bot, KeyRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { signInWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth';
+import { signInWithEmailAndPassword, sendPasswordResetEmail, User } from 'firebase/auth';
 import { useFirebase } from '@/firebase';
 import {
   Dialog,
@@ -27,6 +27,9 @@ export default function DeveloperLoginPage() {
   const [resetEmail, setResetEmail] = useState('');
   const [isResetting, setIsResetting] = useState(false);
   const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
+  const [isPasscodeDialogOpen, setIsPasscodeDialogOpen] = useState(false);
+  const [passcode, setPasscode] = useState('');
+  const [isVerifyingPasscode, setIsVerifyingPasscode] = useState(false);
 
   const router = useRouter();
   const { toast } = useToast();
@@ -40,11 +43,11 @@ export default function DeveloperLoginPage() {
       await signInWithEmailAndPassword(auth, email, password);
       
       toast({
-        title: "Developer Login Successful",
-        description: "Redirecting to the developer dashboard...",
+        title: "Authentication Successful",
+        description: "Please enter the master passcode to proceed.",
       });
 
-      router.push(`/developer`);
+      setIsPasscodeDialogOpen(true);
 
     } catch (error: any) {
       console.error("Developer login failed:", error);
@@ -57,6 +60,26 @@ export default function DeveloperLoginPage() {
       setIsLoading(false);
     }
   };
+  
+  const handlePasscodeSubmit = async () => {
+    setIsVerifyingPasscode(true);
+    if (passcode === '@1414') {
+        toast({
+            title: "Access Granted",
+            description: "Redirecting to the developer dashboard...",
+        });
+        setIsPasscodeDialogOpen(false);
+        router.push(`/developer`);
+    } else {
+         toast({
+            variant: "destructive",
+            title: "Passcode Invalid",
+            description: "The master passcode is incorrect.",
+        });
+    }
+    setIsVerifyingPasscode(false);
+  };
+
 
   const handlePasswordReset = async () => {
     if (!resetEmail) {
@@ -84,7 +107,7 @@ export default function DeveloperLoginPage() {
   };
 
   return (
-    <Dialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen}>
+    <>
       <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4">
         <motion.div
           initial={{ opacity: 0, y: -20 }}
@@ -111,7 +134,7 @@ export default function DeveloperLoginPage() {
                  <div className="flex items-center justify-between">
                   <Label htmlFor="password">Password</Label>
                   <DialogTrigger asChild>
-                    <Button variant="link" type="button" className="px-0 h-auto text-xs text-brand-600">Forgot Password?</Button>
+                    <Button variant="link" type="button" onClick={() => setIsResetDialogOpen(true)} className="px-0 h-auto text-xs text-brand-600">Forgot Password?</Button>
                   </DialogTrigger>
                 </div>
                 <div className="relative">
@@ -127,30 +150,62 @@ export default function DeveloperLoginPage() {
           </div>
         </motion.div>
       </div>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Reset Password</DialogTitle>
-          <DialogDescription>Enter your email address to receive a password reset link.</DialogDescription>
-        </DialogHeader>
-        <div className="space-y-4">
-           <div className="space-y-2">
-            <Label htmlFor="reset-email">Email</Label>
-            <Input
-              id="reset-email"
-              type="email"
-              placeholder="dev@example.com"
-              value={resetEmail}
-              onChange={(e) => setResetEmail(e.target.value)}
-            />
+
+      <Dialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Reset Password</DialogTitle>
+            <DialogDescription>Enter your email address to receive a password reset link.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="reset-email">Email</Label>
+              <Input
+                id="reset-email"
+                type="email"
+                placeholder="dev@example.com"
+                value={resetEmail}
+                onChange={(e) => setResetEmail(e.target.value)}
+              />
+            </div>
           </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={() => setIsResetDialogOpen(false)}>Cancel</Button>
-          <Button onClick={handlePasswordReset} disabled={isResetting}>
-            {isResetting ? 'Sending...' : 'Send Reset Link'}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsResetDialogOpen(false)}>Cancel</Button>
+            <Button onClick={handlePasswordReset} disabled={isResetting}>
+              {isResetting ? 'Sending...' : 'Send Reset Link'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      
+      <Dialog open={isPasscodeDialogOpen} onOpenChange={setIsPasscodeDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Master Passcode Required</DialogTitle>
+            <DialogDescription>Enter the authority code to access global administrative controls.</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-4">
+             <Label htmlFor="passcode">Authority Code</Label>
+             <div className="relative">
+                <KeyRound className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Input
+                    id="passcode"
+                    type="password"
+                    placeholder="@1414"
+                    value={passcode}
+                    onChange={(e) => setPasscode(e.target.value)}
+                    className="pl-9"
+                />
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setIsPasscodeDialogOpen(false)}>Cancel</Button>
+            <Button onClick={handlePasscodeSubmit} disabled={isVerifyingPasscode}>
+              {isVerifyingPasscode ? 'Verifying...' : 'Grant Access'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </>
   );
 }

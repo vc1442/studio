@@ -16,12 +16,12 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
   const firestore = useFirestore();
   const [authError, setAuthError] = useState<string | null>(null);
 
-  const developerRoleRef = useMemoFirebase(() => {
+  const superAdminRoleRef = useMemoFirebase(() => {
     if (!user || !firestore) return null;
-    return doc(firestore, 'roles_developer', user.uid);
+    return doc(firestore, 'superAdmins', user.uid);
   }, [user, firestore]);
 
-  const { data: developerRole, isLoading: isRoleLoading, error: roleError } = useDoc(developerRoleRef);
+  const { data: superAdminRole, isLoading: isRoleLoading, error: roleError } = useDoc(superAdminRoleRef);
   
   useEffect(() => {
     setAuthError(null);
@@ -39,12 +39,12 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
       return;
     }
 
-    if (!developerRole) {
-      const detailedError = `Access Denied. Your account lacks developer permissions. The app is checking for a document at the path: /roles_developer/${user.uid}. Please ensure this exact document ID exists in your 'roles_developer' collection in Firestore.`;
+    if (!superAdminRole) {
+      const detailedError = `Access Denied. Your account (UID: ${user.uid}) lacks Super Admin permissions. The app is checking for a document at the path: /superAdmins/${user.uid}. Please ensure this exact document exists in your Firestore database to grant access.`;
       setAuthError(detailedError);
       return;
     }
-  }, [user, isUserLoading, developerRole, isRoleLoading, roleError, router]);
+  }, [user, isUserLoading, superAdminRole, isRoleLoading, roleError, router]);
 
   if (isUserLoading || isRoleLoading) {
     return <div className="flex h-screen items-center justify-center bg-slate-100 text-slate-600">Loading Developer Portal...</div>;
@@ -65,7 +65,7 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
      );
   }
 
-  if (developerRole) {
+  if (superAdminRole) {
     return <>{children}</>;
   }
   
