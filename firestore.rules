@@ -3,6 +3,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
+    // --- Utility Functions ---
     function isSignedIn() {
       return request.auth != null;
     }
@@ -10,24 +11,66 @@ service cloud.firestore {
     function isDeveloper() {
       return isSignedIn() && exists(/databases/$(database)/documents/roles_developer/$(request.auth.uid));
     }
+
+    function getAdminRole() {
+      return get(/databases/$(database)/documents/roles_admin/$(request.auth.uid)).data;
+    }
+
+    function isAdminForSchool(schoolAlias) {
+        return isSignedIn() 
+                && exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid))
+                && getAdminRole().schoolAlias == schoolAlias;
+    }
     
-    // This rule allows a user to read their own role document,
-    // which is what the developer portal needs to do on load.
+    // --- Developer-Specific Rules ---
     match /roles_developer/{userId} {
       allow get: if isSignedIn() && request.auth.uid == userId;
-      // Only other developers can see the whole list or make changes.
       allow list, write, delete: if isDeveloper();
     }
     
-    // School requests can be created by any signed-in user.
     match /schoolRequests/{schoolRequestId} {
-      allow create: if isSignedIn();
-      // Only developers can approve, view, or delete them.
-      allow read, update, delete: if isDeveloper();
+      allow create: if isSignedIn(); // Any authenticated user can create a request
+      allow read, update, delete: if isDeveloper(); // Only developers manage them
+    }
+
+    // --- Admin & User Rules ---
+
+    // Admins need to read their own role doc to verify their status.
+    match /roles_admin/{userId} {
+      allow get: if isSignedIn() && request.auth.uid == userId;
+    }
+
+    // School profiles are public to view, but only updatable by their admin or a developer.
+    match /schools/{schoolAlias} {
+      allow read: if isSignedIn();
+      allow update: if isAdminForSchool(schoolAlias) || isDeveloper();
     }
     
-    // Fallback for any other path not explicitly defined in more specific rules.
-    // This corrected fallback allows a developer to access any other collection.
+    // Users can manage their own profile.
+    match /users/{userId} {
+        allow read, write: if isSignedIn() && request.auth.uid == userId;
+    }
+
+    // --- School-Specific Data Rules ---
+    // Rules for data nested under a school.
+    match /schools/{schoolAlias}/{document=**} {
+      allow read, write: if isAdminForSchool(schoolAlias);
+    }
+    
+    // --- Global Read-Only Data ---
+    // Collections like subjects, academic years, etc., should be readable by anyone signed in.
+    match /academicYears/{docId} { allow read: if isSignedIn(); }
+    match /academicLevels/{docId} { allow read: if isSignedIn(); }
+    match /mockTypes/{docId} { allow read: if isSignedIn(); }
+    match /subjects/{docId} { allow read: if isSignedIn(); }
+    match /subjectSeries/{docId} { allow read: if isSignedIn(); }
+    match /careerPaths/{docId} { allow read: if isSignedIn(); }
+    match /events/{docId} { allow read: if isSignedIn(); }
+
+
+    // --- Fallback for Developers ---
+    // This allows developers to access any collection not explicitly defined.
+    // NOTE: This is a broad rule. More specific rules above take precedence.
     match /{path=**} {
       allow read, write: if isDeveloper();
     }
