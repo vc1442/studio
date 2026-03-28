@@ -46,7 +46,8 @@ export default function AdminLoginPage() {
         description: "Redirecting to your dashboard...",
       });
 
-      router.push(`/admin?school=${schoolAlias.toLowerCase()}`);
+      // Force a full page reload to ensure auth context is updated everywhere.
+      window.location.href = `/admin?school=${schoolAlias.toLowerCase()}`;
 
     } catch (error: any) {
       console.error("Login failed:", error);
