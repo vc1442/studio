@@ -133,9 +133,35 @@ export default function DeveloperLoginPage() {
               <div className="space-y-2">
                  <div className="flex items-center justify-between">
                   <Label htmlFor="password">Password</Label>
-                  <DialogTrigger asChild>
-                    <Button variant="link" type="button" onClick={() => setIsResetDialogOpen(true)} className="px-0 h-auto text-xs text-brand-600">Forgot Password?</Button>
-                  </DialogTrigger>
+                  <Dialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen}>
+                    <DialogTrigger asChild>
+                      <Button variant="link" type="button" className="px-0 h-auto text-xs text-brand-600">Forgot Password?</Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>Reset Password</DialogTitle>
+                        <DialogDescription>Enter your email address to receive a password reset link.</DialogDescription>
+                      </DialogHeader>
+                      <div className="space-y-4">
+                        <div className="space-y-2">
+                          <Label htmlFor="reset-email">Email</Label>
+                          <Input
+                            id="reset-email"
+                            type="email"
+                            placeholder="dev@example.com"
+                            value={resetEmail}
+                            onChange={(e) => setResetEmail(e.target.value)}
+                          />
+                        </div>
+                      </div>
+                      <DialogFooter>
+                        <Button variant="outline" onClick={() => setIsResetDialogOpen(false)}>Cancel</Button>
+                        <Button onClick={handlePasswordReset} disabled={isResetting}>
+                          {isResetting ? 'Sending...' : 'Send Reset Link'}
+                        </Button>
+                      </DialogFooter>
+                    </DialogContent>
+                  </Dialog>
                 </div>
                 <div className="relative">
                   <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
@@ -150,33 +176,6 @@ export default function DeveloperLoginPage() {
           </div>
         </motion.div>
       </div>
-
-      <Dialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Reset Password</DialogTitle>
-            <DialogDescription>Enter your email address to receive a password reset link.</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="reset-email">Email</Label>
-              <Input
-                id="reset-email"
-                type="email"
-                placeholder="dev@example.com"
-                value={resetEmail}
-                onChange={(e) => setResetEmail(e.target.value)}
-              />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setIsResetDialogOpen(false)}>Cancel</Button>
-            <Button onClick={handlePasswordReset} disabled={isResetting}>
-              {isResetting ? 'Sending...' : 'Send Reset Link'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
       
       <Dialog open={isPasscodeDialogOpen} onOpenChange={setIsPasscodeDialogOpen}>
         <DialogContent>
