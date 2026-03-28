@@ -102,9 +102,9 @@ export default function DeveloperLayout({
                 </SidebarMenuButton>
               </SidebarMenuItem>
               <SidebarMenuItem>
-                <SidebarMenuButton href="/developer/manage-users" isActive={pathname === '/developer/manage-users'} tooltip="Manage Users">
-                  <Users/>
-                  <span>Manage Users</span>
+                <SidebarMenuButton href="/developer/manage-users" isActive={pathname === '/developer/manage-users'} tooltip="Manage Schools">
+                  <School/>
+                  <span>Manage Schools</span>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             </SidebarMenu>
