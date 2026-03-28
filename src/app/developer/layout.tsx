@@ -16,7 +16,8 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
 
   const developerRoleRef = useMemoFirebase(() => {
     if (!user || !firestore) return null;
-    return doc(firestore, 'roles_developer', user.uid);
+    // CORRECTED: Now checks the 'superAdmins' collection as per the permission kit.
+    return doc(firestore, 'superAdmins', user.uid);
   }, [user, firestore]);
 
   const { data: developerRole, isLoading: isRoleLoading } = useDoc(developerRoleRef);
@@ -32,9 +33,8 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
     }
     
     if (!developerRole) {
-      console.error(`Access Denied. UID: ${user.uid}. A document for this user ID must exist in the 'roles_developer' collection.`);
-      // In a real app, you might redirect to an error page or show a modal.
-      // For now, we'll prevent rendering the children.
+      // This state is reached if the user is logged in but their UID is not in the superAdmins collection.
+      // The UI will guide them on how to fix it.
       return;
     }
 
@@ -48,13 +48,13 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
     return <>{children}</>;
   }
   
-  // This will show if the user is authenticated but their role document is not found.
+  // This UI now correctly shows when the user is authenticated but not authorized.
   return (
       <div className="flex h-screen items-center justify-center bg-red-50 text-red-800 p-8">
           <div className="text-center">
               <h1 className="text-2xl font-bold mb-4">Permission Error</h1>
               <p className="mb-2">Your account is authenticated, but we could not verify your developer permissions in the database.</p>
-              <p className="mb-4">Please ensure a document exists in the <code className="bg-red-200 p-1 rounded">roles_developer</code> collection with the following Document ID:</p>
+              <p className="mb-4">Please ensure a document exists in the <code className="bg-red-200 p-1 rounded">superAdmins</code> collection with the following Document ID:</p>
               <p className="font-mono bg-white p-2 rounded border border-red-200 text-sm">{user?.uid || 'Loading user ID...'}</p>
           </div>
       </div>
