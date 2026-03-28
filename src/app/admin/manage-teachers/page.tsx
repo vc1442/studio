@@ -27,7 +27,7 @@ const formSchema = z.object({
   password: z.string().min(8, { message: "Password must be at least 8 characters." }),
 });
 
-export default function ManageCredentialsPage() {
+export default function ManageTeachersPage() {
   const { toast } = useToast();
   const [isLoading, setIsLoading] = useState(false);
   const searchParams = useSearchParams();
@@ -87,8 +87,8 @@ export default function ManageCredentialsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-2xl font-bold">Manage Credentials</h1>
-        <p className="text-muted-foreground">Create and manage teacher and parent accounts.</p>
+        <h1 className="text-2xl font-bold">Manage Teachers</h1>
+        <p className="text-muted-foreground">Create and manage teacher accounts.</p>
       </div>
       
       <Card>

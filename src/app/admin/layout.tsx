@@ -28,19 +28,15 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
   
   const schoolAlias = searchParams.get('school');
 
-  // 1. Wait for user session and URL params to be ready.
   if (isUserLoading || !schoolAlias) {
     return <div className="flex h-screen items-center justify-center">Initializing Admin Portal...</div>;
   }
 
-  // 2. If loading is done and there's no user, redirect to login.
   if (!user) {
     router.replace(`/school/${schoolAlias}/admin/login`);
     return <div className="flex h-screen items-center justify-center">Redirecting to login...</div>;
   }
   
-  // 3. If user is logged in, grant access.
-  // All other permission checks are temporarily removed to unblock development.
   return <>{children}</>;
 }
 
@@ -80,6 +76,7 @@ function AdminPageContent({ children }: { children: React.ReactNode }) {
     { href: `/admin/olevel-broadsheet?school=${schoolAlias}`, icon: Sheet, label: 'O-Level Broadsheet' },
     { href: `/admin/alevel-broadsheet?school=${schoolAlias}`, icon: Sheet, label: 'A-Level Broadsheet' },
     { href: `/admin/individual-reports?school=${schoolAlias}`, icon: FileText, label: 'Individual Reports' },
+    { href: `/admin/manage-teachers?school=${schoolAlias}`, icon: Users, label: 'Manage Teachers' },
     { href: `/admin/manage-parents?school=${schoolAlias}`, icon: Contact, label: 'Manage Parents' },
     { href: `/admin/career-encyclopedia?school=${schoolAlias}`, icon: BookOpen, label: 'Career Encyclopedia'},
     { href: `/admin/grade-boundaries?school=${schoolAlias}`, icon: Scaling, label: 'Grade Boundaries' },
