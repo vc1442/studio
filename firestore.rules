@@ -197,8 +197,7 @@ service cloud.firestore {
     match /roles_developer/{developerUid} {
       allow get: if isOwner(developerUid);
       allow list: if isDeveloper();
-      allow create: if isDeveloper();
-      allow update, delete: if isExistingDeveloper();
+      allow create, update, delete: if isDeveloper();
     }
 
     /**
