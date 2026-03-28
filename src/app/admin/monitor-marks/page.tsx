@@ -1,11 +1,15 @@
 'use client'
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { DataGridA3 } from "@/components/ui/DataGridA3";
-import { olevelSubjects } from "@/lib/subjects";
-import { StudentWithMarks } from "@/lib/types";
+import { olevelSubjects, alevelSubjects } from "@/lib/subjects";
+import { StudentWithMarks, AcademicLevel, Subject } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { useAdmin } from "@/context/AdminContext";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { academicYears, mockTypes } from '@/lib/academic-structure';
+import { ArrowLeft } from "lucide-react";
 
 const dummyStudents: StudentWithMarks[] = [
   {
@@ -45,26 +49,44 @@ const teachers = {
   't6': { name: 'Ms. Alice Wonderland', phone: '688776655'},
 };
 
-// Augment subjects with teacher info
-const subjectsForMonitoring = olevelSubjects.slice(0, 12).map((sub, index) => {
-  const teacherKey = `t${(index % 6) + 1}`;
-  return {
-    ...sub,
-    // @ts-ignore
-    teacher: teachers[teacherKey]
-  }
-});
-
 
 export default function MonitorMarksPage() {
   const { school } = useAdmin();
   const [lockedSubjects, setLockedSubjects] = useState<Record<string, boolean>>({});
+
+  // New state for selection
+  const [year, setYear] = useState('');
+  const [mockType, setMockType] = useState('');
+  const [level, setLevel] = useState<AcademicLevel | null>(null);
+  const [showSheet, setShowSheet] = useState(false);
+
+  const subjectsForMonitoring = useMemo(() => {
+    let subjectList: Subject[] = [];
+    if (level === 'O-Level') {
+      subjectList = olevelSubjects;
+    } else if (level === 'A-Level') {
+      subjectList = alevelSubjects;
+    }
+
+    // Augment with dummy teacher info
+    return subjectList.map((sub, index) => {
+      const teacherKey = `t${(index % 6) + 1}`;
+      return {
+        ...sub,
+        // @ts-ignore
+        teacher: teachers[teacherKey]
+      }
+    });
+  }, [level]);
+
 
   const handleLockSubject = (subjectCode: string, isLocked: boolean) => {
     // In a real app, this would trigger a Firestore write to the `examLocks` collection.
     setLockedSubjects(prev => ({...prev, [subjectCode]: isLocked}));
     console.log(`Subject ${subjectCode} is now ${isLocked ? 'locked' : 'unlocked'}`);
   }
+
+  const selectionReady = year && mockType && level;
 
   if (!school) {
     return (
@@ -75,24 +97,78 @@ export default function MonitorMarksPage() {
     );
   }
 
+  if (!showSheet) {
+    return (
+        <div className="space-y-6">
+            <div>
+              <h1 className="text-2xl font-bold">Monitor Marks Submissions</h1>
+              <p className="text-muted-foreground">Select the examination context to view the monitoring sheet.</p>
+            </div>
+            <Card className="max-w-2xl">
+                <CardHeader>
+                    <CardTitle>Select Context</CardTitle>
+                    <CardDescription>Choose the year, mock type, and academic level.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                     <div className="space-y-2">
+                        <label className="text-sm font-medium">Academic Year</label>
+                        <Select onValueChange={setYear} value={year}>
+                            <SelectTrigger><SelectValue placeholder="Select a year..." /></SelectTrigger>
+                            <SelectContent>{academicYears.map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}</SelectContent>
+                        </Select>
+                    </div>
+                     <div className="space-y-2">
+                        <label className="text-sm font-medium">Mock Type</label>
+                        <Select onValueChange={setMockType} value={mockType}>
+                            <SelectTrigger><SelectValue placeholder="Select a mock type..." /></SelectTrigger>
+                            <SelectContent>{mockTypes.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
+                        </Select>
+                    </div>
+                     <div className="space-y-2">
+                        <label className="text-sm font-medium">Academic Level</label>
+                        <Select onValueChange={(v) => setLevel(v as AcademicLevel)} value={level || ''}>
+                            <SelectTrigger><SelectValue placeholder="Select a level..." /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="O-Level">O-Level</SelectItem>
+                                <SelectItem value="A-Level">A-Level</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <Button onClick={() => setShowSheet(true)} disabled={!selectionReady} className="mt-4 w-full">
+                        Load Monitoring Sheet
+                    </Button>
+                </CardContent>
+            </Card>
+        </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex items-center justify-between no-print">
         <div>
           <h1 className="text-2xl font-bold">Monitor Marks Submissions</h1>
-          <p className="text-muted-foreground">Track teacher submissions and lock subjects for tabulation.</p>
+          <p className="text-muted-foreground">
+            Tracking submissions for: {year} / {mockType} / {level}
+          </p>
         </div>
-        <Button onClick={() => window.print()}>Print Monitoring Sheet</Button>
+        <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setShowSheet(false)}>
+                <ArrowLeft className="w-4 h-4 mr-2" />
+                Change Selection
+            </Button>
+            <Button onClick={() => window.print()}>Print Monitoring Sheet</Button>
+        </div>
       </div>
       <DataGridA3
         mode="monitoring"
-        academicLevel="O-Level"
+        academicLevel={level!}
         students={dummyStudents}
         subjects={subjectsForMonitoring}
         onLockSubject={handleLockSubject}
         lockedSubjects={lockedSubjects}
         schoolName={school.name}
-        examTitle="GCE Mock Examination 2024"
+        examTitle={`${level} ${mockType} Examination ${year}`}
         schoolAddress={school.address}
         schoolLogo={school.logoUrl}
       />
