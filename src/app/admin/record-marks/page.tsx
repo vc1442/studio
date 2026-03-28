@@ -7,8 +7,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Input } from '@/components/ui/input';
 import { useToast } from '@/hooks/use-toast';
-import { ArrowLeft, Edit, ListChecks } from 'lucide-react';
-import { academicYears, mockTypes, olevelClasses, alevelSeries } from '@/lib/academic-structure';
+import { ArrowLeft, Edit, ListChecks, Upload, Download } from 'lucide-react';
+import { academicYears, mockTypes, olevelClasses, alevelSeries, allALevelArtsSubjects, allALevelScienceSubjects } from '@/lib/academic-structure';
 import type { Subject } from '@/lib/types';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -78,7 +78,7 @@ export default function RecordMarksPage() {
                 break;
             case 'entry_mode':
                 if (level === 'O-Level') setStage('o_level_class');
-                else setStage('a_level_series');
+                else setStage('a_level_stream');
                 break;
             case 'individual_subject':
             case 'bulk_marks':
@@ -101,10 +101,16 @@ export default function RecordMarksPage() {
     
     const classSubjects = useMemo((): Subject[] => {
       if (!selectedClass) return [];
+      
+      if (selectedClass.id === 'U6ART') return allALevelArtsSubjects;
+      if (selectedClass.id === 'U6SCI') return allALevelScienceSubjects;
+
       const oLevelClass = olevelClasses.find(c => c.id === selectedClass.id);
       if (oLevelClass) return oLevelClass.subjects;
+      
       const aLevelSerie = [...alevelSeries.science, ...alevelSeries.arts].find(s => s.id === selectedClass.id);
       if (aLevelSerie) return aLevelSerie.subjects;
+
       return [];
     }, [selectedClass]);
 
@@ -134,35 +140,39 @@ export default function RecordMarksPage() {
       });
     };
     
-    const handleBulkKeyDown = (e: React.KeyboardEvent, studentIndex: number, subjectIndex: number) => {
+    const handleBulkKeyDown = (e: React.KeyboardEvent, studentIndex: number, subjectCode: string) => {
         if (e.key !== 'Enter') return;
         e.preventDefault();
 
-        const totalSubjects = classSubjects.length;
-        const totalStudents = dummyStudents.length;
-
-        let nextSubjectIndex = subjectIndex + 1;
-        let nextStudentIndex = studentIndex;
-
-        if (nextSubjectIndex >= totalSubjects) {
-          nextSubjectIndex = 0;
-          nextStudentIndex++;
-        }
+        const totalStudents = studentBulkMarkFields.length;
+        const nextStudentIndex = studentIndex + 1;
         
-        if (nextStudentIndex >= totalStudents) {
-            const saveButton = document.querySelector('button[type="submit"]') as HTMLButtonElement;
-            saveButton?.focus();
-            return;
-        }
-
-        const nextSubjectCode = classSubjects[nextSubjectIndex].code;
-        const nextInput = document.querySelector(`input[name="marks.${nextStudentIndex}.scores.${nextSubjectCode}"]`) as HTMLInputElement;
-
-        if (nextInput) {
-          nextInput.focus();
-          nextInput.select();
+        // If we are not at the last student, focus the next student's input in the SAME column
+        if (nextStudentIndex < totalStudents) {
+            const nextInput = document.querySelector(`input[name="marks.${nextStudentIndex}.scores.${subjectCode}"]`) as HTMLInputElement;
+            if (nextInput) {
+                nextInput.focus();
+                nextInput.select();
+            }
+        } else {
+            // At the end of the column, move to the top of the NEXT column
+            const currentSubjectIndex = classSubjects.findIndex(s => s.code === subjectCode);
+            const nextSubjectIndex = currentSubjectIndex + 1;
+            if (nextSubjectIndex < classSubjects.length) {
+                const nextSubjectCode = classSubjects[nextSubjectIndex].code;
+                const nextInput = document.querySelector(`input[name="marks.0.scores.${nextSubjectCode}"]`) as HTMLInputElement;
+                if (nextInput) {
+                    nextInput.focus();
+                    nextInput.select();
+                }
+            } else {
+                // At the end of the last column, focus the save button
+                const saveButton = document.querySelector('button[type="submit"]') as HTMLButtonElement;
+                saveButton?.focus();
+            }
         }
     };
+
 
     const renderHeader = () => (
       <div className="flex justify-between items-start">
@@ -220,9 +230,7 @@ export default function RecordMarksPage() {
             case 'o_level_class':
                 return renderButtonGrid("Select O-Level Class", "Choose between Arts and Science streams for Form 5.", olevelClasses, (c) => {setSelectedClass(c); setStage('entry_mode');});
             case 'a_level_stream':
-                 return renderButtonGrid("Select A-Level Stream", "Choose between Arts and Science streams for Upper Sixth.", [{id: 'U6ART', name: 'U6 Arts'}, {id: 'U6SCI', name: 'U6 Science'}], (s) => { setStream(s.name === 'U6 Arts' ? 'Arts' : 'Science'); setStage('a_level_series'); });
-            case 'a_level_series':
-                return renderButtonGrid(`Select U6 ${stream} Series`, "Choose the specific series for this stream.", currentSeries, (s) => { setSelectedClass(s); setStage('entry_mode'); });
+                 return renderButtonGrid("Select A-Level Stream", "Choose between Arts and Science streams for Upper Sixth.", [{id: 'U6ART', name: 'U6 Arts'}, {id: 'U6SCI', name: 'U6 Science'}], (s) => { setSelectedClass(s); setStage('entry_mode'); });
             
             case 'entry_mode':
                 return (<Card>
@@ -251,8 +259,16 @@ export default function RecordMarksPage() {
              return (
                 <Card>
                     <CardHeader>
-                        <CardTitle>Bulk Entry for {selectedClass?.name}</CardTitle>
-                        <CardDescription>Enter scores for all subjects. Use 'Enter' to move to the next cell.</CardDescription>
+                        <div className='flex justify-between items-center'>
+                            <div>
+                                <CardTitle>Bulk Entry for {selectedClass?.name}</CardTitle>
+                                <CardDescription>Enter scores for all subjects. Use 'Enter' to move down the column.</CardDescription>
+                            </div>
+                            <div className='flex gap-2'>
+                                <Button variant="outline"><Download className='w-4 h-4 mr-2' /> Download Excel</Button>
+                                <Button><Upload className='w-4 h-4 mr-2' /> Upload Excel</Button>
+                            </div>
+                        </div>
                     </CardHeader>
                    <CardContent>
                      <Form {...bulkMarksForm}>
@@ -271,7 +287,7 @@ export default function RecordMarksPage() {
                                   <TableRow key={field.id}>
                                     <TableCell className="sticky left-0 bg-white font-mono">{dummyStudents[studentIndex].studentIdentifier}</TableCell>
                                     <TableCell className="sticky left-[150px] bg-white font-medium">{field.studentName}</TableCell>
-                                    {classSubjects.map((subject, subjectIndex) => (
+                                    {classSubjects.map((subject) => (
                                        <TableCell key={subject.code}>
                                           <FormField
                                             key={subject.code}
@@ -285,7 +301,7 @@ export default function RecordMarksPage() {
                                                     className="min-w-[70px] text-right no-spinner"
                                                     {...formField}
                                                     onChange={e => formField.onChange(e.target.value === '' ? undefined : e.target.value)}
-                                                    onKeyDown={(e) => handleBulkKeyDown(e, studentIndex, subjectIndex)}
+                                                    onKeyDown={(e) => handleBulkKeyDown(e, studentIndex, subject.code)}
                                                   />
                                                 </FormControl>
                                               </FormItem>
@@ -349,6 +365,9 @@ export default function RecordMarksPage() {
                                                         const nextInput = document.querySelector(`input[name="marks.${nextIndex}.score"]`) as HTMLInputElement;
                                                         nextInput?.focus();
                                                         nextInput?.select();
+                                                    } else {
+                                                        const saveButton = (e.target as HTMLElement).closest('form')?.querySelector('button[type="submit"]') as HTMLButtonElement;
+                                                        saveButton?.focus();
                                                     }
                                                 }
                                             }}

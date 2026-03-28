@@ -29,7 +29,7 @@ const studentFormSchema = z.object({
   // Other fields from doc can be added here if needed
 });
 
-type ParsedStudent = { Name: string; Sex: string; };
+type ParsedStudent = { Name: string; Sex: string; "Parent Name": string; "Parent Phone": string, Residence: string };
 
 export default function RegisterStudentsPage() {
   const { toast } = useToast();
@@ -70,26 +70,49 @@ export default function RegisterStudentsPage() {
 
     const reader = new FileReader();
     reader.onload = (e) => {
-      const data = new Uint8Array(e.target?.result as ArrayBuffer);
-      const workbook = XLSX.read(data, { type: 'array' });
-      const sheetName = workbook.SheetNames[0];
-      const worksheet = workbook.Sheets[sheetName];
-      const json = XLSX.utils.sheet_to_json<ParsedStudent>(worksheet, {header: ["Name", "Sex", "Parent Name", "Parent Phone", "Residence"]}).slice(1);
-      setParsedStudents(json);
-      toast({
-        title: "File Uploaded",
-        description: `${json.length} student records loaded for preview.`,
-      });
+      try {
+        const data = new Uint8Array(e.target?.result as ArrayBuffer);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const sheetName = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[sheetName];
+        const json = XLSX.utils.sheet_to_json<ParsedStudent>(worksheet);
+        
+        // Basic validation
+        if (json.length > 0 && ('Name' in json[0] && 'Sex' in json[0])) {
+            setParsedStudents(json);
+            toast({
+              title: "File Uploaded",
+              description: `${json.length} student records loaded for preview.`,
+            });
+        } else {
+             toast({
+              variant: "destructive",
+              title: "Invalid File Format",
+              description: "The Excel file must contain 'Name' and 'Sex' columns.",
+            });
+        }
+
+      } catch (error) {
+        console.error("Error parsing Excel file:", error);
+        toast({
+          variant: "destructive",
+          title: "File Read Error",
+          description: "There was an issue reading the uploaded file.",
+        });
+      }
     };
     reader.readAsArrayBuffer(file);
+    // Reset file input to allow re-uploading the same file
+    event.target.value = '';
   };
   
   const handleConfirmBulkUpload = () => {
     setIsSubmitting(true);
+    // TODO: Implement actual Firestore write logic
     console.log("Registering bulk students:", context, parsedStudents);
     toast({
       title: 'Bulk Registration Confirmed',
-      description: `${parsedStudents.length} students have been added.`,
+      description: `${parsedStudents.length} students have been added to the class.`,
     });
     setTimeout(() => {
       setParsedStudents([]);
@@ -99,10 +122,11 @@ export default function RegisterStudentsPage() {
 
   const onSingleSubmit = (values: z.infer<typeof studentFormSchema>) => {
     setIsSubmitting(true);
+     // TODO: Implement actual Firestore write logic
     console.log('Registering single student:', context, values);
     toast({
       title: 'Student Registered',
-      description: `${values.fullName} has been added.`,
+      description: `${values.fullName} has been added to the class.`,
     });
     setTimeout(() => {
       studentForm.reset();
@@ -111,6 +135,7 @@ export default function RegisterStudentsPage() {
   };
 
   const handleLockRegistration = () => {
+    // TODO: Implement actual Firestore write logic
     setIsRegistrationLocked(true);
     toast({
         title: "Registration Locked",
@@ -132,7 +157,7 @@ export default function RegisterStudentsPage() {
           <p className="text-muted-foreground">Add new students to your school's roster for a specific class.</p>
         </div>
         {context && (
-            <Button variant={isRegistrationLocked ? "destructive" : "secondary"} onClick={handleLockRegistration}>
+            <Button variant={isRegistrationLocked ? "destructive" : "secondary"} onClick={handleLockRegistration} disabled={isRegistrationLocked}>
                 <Lock className="w-4 h-4 mr-2" />
                 {isRegistrationLocked ? "Registration Locked" : "Lock Registration"}
             </Button>
@@ -142,8 +167,8 @@ export default function RegisterStudentsPage() {
       {!context ? (
         <Card>
           <CardHeader>
-            <CardTitle>Select Registration Context</CardTitle>
-            <CardDescription>First, choose the academic year and class you want to register students for.</CardDescription>
+            <CardTitle>Step 1: Select Registration Context</CardTitle>
+            <CardDescription>First, choose the academic year and class you want to register students into.</CardDescription>
           </CardHeader>
           <CardContent>
              <Form {...contextForm}>
@@ -235,7 +260,10 @@ export default function RegisterStudentsPage() {
                 </ol>
                 <div className="flex gap-4">
                     <Button variant="secondary" onClick={handleDownloadTemplate}><FileText className="w-4 h-4 mr-2" />Download Template</Button>
-                    <div className="flex-1"><Input id="bulk-upload" type="file" onChange={handleFileUpload} accept=".xlsx, .xls" /></div>
+                    <div className="flex-1">
+                      <Label htmlFor="bulk-upload" className="sr-only">Upload Excel File</Label>
+                      <Input id="bulk-upload" type="file" onChange={handleFileUpload} accept=".xlsx, .xls, .csv" />
+                    </div>
                 </div>
                 {parsedStudents.length > 0 && (
                     <div className="mt-6">

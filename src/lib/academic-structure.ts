@@ -40,3 +40,18 @@ export const alevelSeries = {
         { id: 'U6A5', name: 'U6 A5', subjects: getSubjectsByAbbr(['LIT', 'HIST', 'PHILO', 'REL.S', 'FRE', 'ICT']) },
     ]
 };
+
+const uniqueSubjects = (subjectArrays: Subject[][]): Subject[] => {
+    const subjectMap = new Map<string, Subject>();
+    for (const arr of subjectArrays) {
+        for (const subject of arr) {
+            if (!subjectMap.has(subject.code)) {
+                subjectMap.set(subject.code, subject);
+            }
+        }
+    }
+    return Array.from(subjectMap.values());
+};
+
+export const allALevelScienceSubjects = uniqueSubjects(alevelSeries.science.map(s => s.subjects));
+export const allALevelArtsSubjects = uniqueSubjects(alevelSeries.arts.map(s => s.subjects));
