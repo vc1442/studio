@@ -30,60 +30,57 @@ function AuthGuard({ children, setSchool }: { children: React.ReactNode, setScho
   const schoolAlias = searchParams.get('school')?.toLowerCase();
   const firestore = useFirestore();
 
-  // Fetch Admin Role
+  // 1. Fetch Admin Role
   const adminRoleRef = useMemoFirebase(() => {
     if (!user || !firestore) return null;
     return doc(firestore, 'roles_admin', user.uid);
   }, [user, firestore]);
   const { data: adminRole, isLoading: isRoleLoading } = useDoc(adminRoleRef);
 
-  // Fetch School Data
+  // 2. Fetch School Data using the role's alias
+  const roleSchoolAlias = adminRole?.schoolAlias;
   const schoolRef = useMemoFirebase(() => {
-    // We now fetch based on the role, not the URL directly, for security
-    // @ts-ignore
-    const roleSchoolAlias = adminRole?.schoolAlias;
     if (!roleSchoolAlias || !firestore) return null;
     return doc(firestore, 'schools', roleSchoolAlias);
-  }, [adminRole, firestore]);
+  }, [roleSchoolAlias, firestore]);
   const { data: schoolData, isLoading: isSchoolLoading } = useDoc<School>(schoolRef);
 
-  useEffect(() => {
-    const isLoading = isUserLoading || isRoleLoading || isSchoolLoading;
-    if (isLoading) return;
-
-    if (!user) {
-      const path = schoolAlias ? `/school/${schoolAlias}/admin/login` : '/';
-      router.replace(path);
-      return;
-    }
-    
-    // @ts-ignore
-    const userIsAdminForSchool = adminRole && adminRole.schoolAlias === schoolAlias;
-    if (!userIsAdminForSchool) {
-      console.warn("Access denied. User is not an admin for this school or role mismatch.");
-      // Redirect back to the login page for that school instead of logging out completely.
-      router.replace(schoolAlias ? `/school/${schoolAlias}/admin/login` : '/');
-      return;
-    }
-    
-    if (schoolData) {
-      // @ts-ignore
-      setSchool(schoolData);
-    } else {
-       console.warn("Could not load school data for alias:", schoolAlias);
-       router.replace('/');
-    }
-
-  }, [user, isUserLoading, adminRole, isRoleLoading, schoolData, isSchoolLoading, router, schoolAlias, setSchool]);
-
   const isLoading = isUserLoading || isRoleLoading || isSchoolLoading;
-  // @ts-ignore
-  const isAdmin = adminRole && adminRole.schoolAlias === schoolAlias;
 
-  if (isLoading || !isAdmin || !schoolData) {
+  // 3. Update parent state with school data
+  useEffect(() => {
+    if (schoolData) {
+      setSchool(schoolData);
+    }
+  }, [schoolData, setSchool]);
+
+
+  // 4. Show loading screen while fetching data
+  if (isLoading) {
     return <div className="flex h-screen items-center justify-center">Loading Admin Portal...</div>;
   }
 
+  // 5. After loading, perform validation and redirect if necessary
+  if (!user) {
+    const path = schoolAlias ? `/school/${schoolAlias}/admin/login` : '/';
+    router.replace(path);
+    return <div className="flex h-screen items-center justify-center">Redirecting to login...</div>;
+  }
+  
+  const userIsAdminForSchool = adminRole && adminRole.schoolAlias === schoolAlias;
+  if (!userIsAdminForSchool) {
+    console.warn("Access denied. User is not an admin for this school or role mismatch.");
+    router.replace(schoolAlias ? `/school/${schoolAlias}/admin/login` : '/');
+    return <div className="flex h-screen items-center justify-center">Access Denied. Redirecting...</div>;
+  }
+  
+  if (!schoolData) {
+     console.warn("Could not load school data for alias:", schoolAlias);
+     router.replace('/');
+     return <div className="flex h-screen items-center justify-center">School data not found. Redirecting...</div>;
+  }
+
+  // 6. If all checks pass, render the children
   return <>{children}</>;
 }
 
