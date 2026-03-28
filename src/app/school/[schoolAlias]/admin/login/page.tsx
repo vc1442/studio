@@ -3,12 +3,13 @@
 import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { Key, Lock, Home } from 'lucide-react';
+import { Mail, Lock, Home } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
-import { signInWithEmailAndPassword, sendPasswordResetEmail } from 'firebase/auth';
+import { signInWithEmailAndPassword, sendPasswordResetEmail, signOut } from 'firebase/auth';
+import { doc, getDoc } from 'firebase/firestore';
 import { useFirebase } from '@/firebase';
 import {
   Dialog,
@@ -21,14 +22,14 @@ import {
 } from '@/components/ui/dialog';
 
 export default function AdminLoginPage() {
-  const [alias, setAlias] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
   const router = useRouter();
   const params = useParams();
   const schoolAlias = params.schoolAlias as string;
   const { toast } = useToast();
-  const { auth } = useFirebase();
+  const { auth, firestore } = useFirebase();
 
   const [resetEmail, setResetEmail] = useState('');
   const [isResetting, setIsResetting] = useState(false);
@@ -38,31 +39,34 @@ export default function AdminLoginPage() {
     e.preventDefault();
     setIsLoading(true);
 
-    if (!alias) {
-        toast({ variant: 'destructive', title: 'Login Failed', description: 'School Alias is required.' });
-        setIsLoading(false);
-        return;
-    }
-    
-    const authEmail = `admin@${alias.toLowerCase()}.school`;
-
     try {
-      await signInWithEmailAndPassword(auth, authEmail, password);
-      
-      toast({
-        title: "Login Successful",
-        description: "Redirecting to your dashboard...",
-      });
+      // Step 1: Authenticate the user with email and password
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      const user = userCredential.user;
 
-      // Force a full page reload to ensure auth context is updated everywhere.
-      window.location.href = `/admin?school=${alias.toLowerCase()}`;
+      // Step 2: Verify the user is an admin for THIS school
+      const adminRoleRef = doc(firestore, 'roles_admin', user.uid);
+      const adminRoleDoc = await getDoc(adminRoleRef);
+
+      if (adminRoleDoc.exists() && adminRoleDoc.data().schoolAlias === schoolAlias) {
+        // Step 3: Success! Redirect to the admin dashboard for this school.
+        toast({
+          title: "Login Successful",
+          description: "Redirecting to your dashboard...",
+        });
+        window.location.href = `/admin?school=${schoolAlias}`;
+      } else {
+        // Step 4: Role mismatch. Sign out and show an error.
+        await signOut(auth);
+        throw new Error("This account is not authorized for this school's admin portal.");
+      }
 
     } catch (error: any) {
       console.error("Login failed:", error);
       toast({
         variant: "destructive",
         title: "Login Failed",
-        description: "Invalid alias or password. Please try again.",
+        description: error.message || "Invalid credentials or not authorized for this school.",
       });
     } finally {
       setIsLoading(false);
@@ -79,7 +83,7 @@ export default function AdminLoginPage() {
       await sendPasswordResetEmail(auth, resetEmail);
       toast({
         title: 'Password Reset Email Sent',
-        description: 'Check your recovery email inbox for instructions.',
+        description: 'Check your email inbox for instructions to reset your password.',
       });
       setIsResetDialogOpen(false);
     } catch (error: any) {
@@ -108,10 +112,10 @@ export default function AdminLoginPage() {
 
             <form onSubmit={handleLogin} className="space-y-6 text-left">
               <div className="space-y-2">
-                <Label htmlFor="alias">School Alias</Label>
+                <Label htmlFor="email">Admin Email</Label>
                 <div className="relative">
-                  <Key className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                  <Input id="alias" type="text" placeholder="e.g. GHSB" value={alias} onChange={(e) => setAlias(e.target.value)} required className="pl-9 uppercase" autoCapitalize='on' />
+                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                  <Input id="email" type="email" placeholder="admin@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required className="pl-9" />
                 </div>
               </div>
 
@@ -142,15 +146,15 @@ export default function AdminLoginPage() {
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Reset Password</DialogTitle>
-          <DialogDescription>Enter the **recovery email** you used during registration to receive a password reset link.</DialogDescription>
+          <DialogDescription>Enter your login email address to receive a password reset link.</DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-4">
            <div className="space-y-2">
-            <Label htmlFor="reset-email-admin">Recovery Email</Label>
+            <Label htmlFor="reset-email-admin">Login Email</Label>
             <Input
               id="reset-email-admin"
               type="email"
-              placeholder="your-recovery-email@example.com"
+              placeholder="your-login-email@example.com"
               value={resetEmail}
               onChange={(e) => setResetEmail(e.target.value)}
             />

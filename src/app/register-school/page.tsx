@@ -20,7 +20,7 @@ export default function RegisterSchool() {
   const [schoolLogo, setSchoolLogo] = useState<string | null>(null); // To hold base64 string
   const [schoolLogoFile, setSchoolLogoFile] = useState<File | null>(null); // To hold file object for preview
   const [adminFullName, setAdminFullName] = useState('');
-  const [recoveryEmail, setRecoveryEmail] = useState('');
+  const [adminEmail, setAdminEmail] = useState('');
   const [adminPhoneNumber, setAdminPhoneNumber] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -62,17 +62,17 @@ export default function RegisterSchool() {
       return;
     }
 
-    const authEmail = `admin@${schoolAlias.toLowerCase()}.school`;
     let user;
 
     try {
-      const userCredential = await createUserWithEmailAndPassword(auth, authEmail, password);
+      // Use the provided admin email for authentication
+      const userCredential = await createUserWithEmailAndPassword(auth, adminEmail, password);
       user = userCredential.user;
     } catch (error: any) {
       console.error("Auth creation failed:", error);
       let description = "Could not create administrator account.";
       if (error.code === 'auth/email-already-in-use') {
-        description = `This school alias (${schoolAlias}) may already be registered or in use. Please try a different one.`;
+        description = `This email address is already in use. Please use a different one.`;
       } else {
         description = error.message;
       }
@@ -91,7 +91,7 @@ export default function RegisterSchool() {
         schoolAddress,
         schoolLogoUrl: schoolLogo,
         adminFullName,
-        adminEmail: recoveryEmail,
+        adminEmail: adminEmail,
         adminPhoneNumber,
         adminUserId: user.uid,
         status: 'pending',
@@ -204,10 +204,10 @@ export default function RegisterSchool() {
               </div>
 
               <div className="space-y-2">
-                <Label htmlFor="recoveryEmail">Recovery Email (for password reset)</Label>
+                <Label htmlFor="adminEmail">Administrator Login Email</Label>
                 <div className="relative">
                     <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-                    <Input id="recoveryEmail" type="email" placeholder="you@example.com" value={recoveryEmail} onChange={(e) => setRecoveryEmail(e.target.value)} required className="pl-9" />
+                    <Input id="adminEmail" type="email" placeholder="you@example.com" value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} required className="pl-9" />
                 </div>
               </div>
 
