@@ -1,14 +1,13 @@
 'use client';
 
 import { useUser, useFirestore, useMemoFirebase, useDoc } from '@/firebase';
-import { useRouter } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useRouter, usePathname } from 'next/navigation';
+import { useEffect } from 'react';
 import { doc } from 'firebase/firestore';
 import { SidebarProvider, Sidebar, SidebarTrigger, SidebarHeader, SidebarContent, SidebarMenu, SidebarMenuItem, SidebarMenuButton } from '@/components/ui/sidebar';
-import { LayoutDashboard, School, Users, LogOut, AlertTriangle } from 'lucide-react';
+import { LayoutDashboard, School, Users, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { getAuth, signOut } from 'firebase/auth';
-import { usePathname } from 'next/navigation';
 
 function AuthGuard({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser();
@@ -20,7 +19,7 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
     return doc(firestore, 'roles_developer', user.uid);
   }, [user, firestore]);
 
-  const { data: developerRole, isLoading: isRoleLoading, error: roleError } = useDoc(developerRoleRef);
+  const { data: developerRole, isLoading: isRoleLoading } = useDoc(developerRoleRef);
   
   useEffect(() => {
     if (isUserLoading || isRoleLoading) {
@@ -33,17 +32,16 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
     }
     
     if (!developerRole) {
-      // If the role is not found, prevent access but don't show a complex error.
-      // The user will be stuck on the loading screen, which is better than a misleading error.
-      // The security rule fix should prevent this state for a valid developer.
       console.error(`Access Denied. UID: ${user.uid}. A document for this user ID must exist in the 'roles_developer' collection.`);
+      // In a real app, you might redirect to an error page or show a modal.
+      // For now, we'll prevent rendering the children.
       return;
     }
 
   }, [user, isUserLoading, developerRole, isRoleLoading, router]);
 
   if (isUserLoading || isRoleLoading) {
-    return <div className="flex h-screen items-center justify-center bg-slate-100 text-slate-600">Loading Developer Portal...</div>;
+    return <div className="flex h-screen items-center justify-center bg-slate-100 text-slate-600">Verifying permissions...</div>;
   }
   
   if (developerRole) {
@@ -51,7 +49,16 @@ function AuthGuard({ children }: { children: React.ReactNode }) {
   }
   
   // This will show if the user is authenticated but their role document is not found.
-  return <div className="flex h-screen items-center justify-center bg-slate-100 text-slate-600">Verifying permissions...</div>;
+  return (
+      <div className="flex h-screen items-center justify-center bg-red-50 text-red-800 p-8">
+          <div className="text-center">
+              <h1 className="text-2xl font-bold mb-4">Permission Error</h1>
+              <p className="mb-2">Your account is authenticated, but we could not verify your developer permissions in the database.</p>
+              <p className="mb-4">Please ensure a document exists in the <code className="bg-red-200 p-1 rounded">roles_developer</code> collection with the following Document ID:</p>
+              <p className="font-mono bg-white p-2 rounded border border-red-200 text-sm">{user?.uid || 'Loading user ID...'}</p>
+          </div>
+      </div>
+  );
 }
 
 
@@ -68,6 +75,12 @@ export default function DeveloperLayout({
         });
     };
 
+    // If the user is on the login page, show it directly without the guarded layout.
+    if (pathname === '/developer/login') {
+        return <>{children}</>;
+    }
+
+  // For all other developer pages, use the protected layout with the sidebar.
   return (
     <AuthGuard>
       <SidebarProvider>
