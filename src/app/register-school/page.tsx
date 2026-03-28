@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { Building, Mail, User, Lock, Phone, Upload } from 'lucide-react';
+import { Building, Mail, User, Lock, Phone, Upload, Home } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -205,6 +205,10 @@ export default function RegisterSchool() {
           <div className="md:col-span-2 mt-8">
             <Button type="submit" className="w-full text-lg py-6 font-bold" disabled={isLoading}>
               {isLoading ? 'Submitting...' : 'Submit for Approval'}
+            </Button>
+            <Button type="button" variant="ghost" className="w-full mt-4" onClick={() => router.push('/')}>
+                <Home className="mr-2 h-4 w-4" />
+                Back to Home
             </Button>
           </div>
         </form>

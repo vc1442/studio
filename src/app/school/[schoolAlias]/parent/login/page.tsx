@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { Mail, Lock, Users } from 'lucide-react';
+import { Mail, Lock, Users, Home } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -82,6 +82,10 @@ export default function ParentLoginPage() {
 
             <Button type="submit" className="w-full text-lg py-5 font-bold" disabled={isLoading}>
               {isLoading ? 'Signing In...' : 'Sign In'}
+            </Button>
+            <Button type="button" variant="ghost" className="w-full mt-2" onClick={() => router.push('/')}>
+                <Home className="mr-2 h-4 w-4" />
+                Back to Home
             </Button>
           </form>
         </div>

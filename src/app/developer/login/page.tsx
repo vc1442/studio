@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { Mail, Lock, Bot, KeyRound } from 'lucide-react';
+import { Mail, Lock, Bot, KeyRound, Home } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -171,6 +171,10 @@ export default function DeveloperLoginPage() {
 
               <Button type="submit" className="w-full text-lg py-5 font-bold bg-slate-800 hover:bg-slate-900" disabled={isLoading}>
                 {isLoading ? 'Authenticating...' : 'Access Dashboard'}
+              </Button>
+              <Button type="button" variant="ghost" className="w-full text-slate-600" onClick={() => router.push('/')}>
+                  <Home className="mr-2 h-4 w-4" />
+                  Back to Home
               </Button>
             </form>
           </div>
