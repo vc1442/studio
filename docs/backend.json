@@ -830,22 +830,6 @@
         }
       },
       {
-        "path": "/users/{userId}",
-        "definition": {
-          "entityName": "UserProfile",
-          "schema": {
-            "$ref": "#/backend/entities/UserProfile"
-          },
-          "description": "Stores general user profile information (administrators, teachers, parents) with the Firebase Auth User ID (UID) as the document ID. Each user can read/write their own profile. Includes 'schoolAlias' for primary affiliation and 'isTeacher' flag.",
-          "params": [
-            {
-              "name": "userId",
-              "description": "The Firebase Auth User ID (UID) of the user."
-            }
-          ]
-        }
-      },
-      {
         "path": "/academicYears/{academicYearId}",
         "definition": {
           "entityName": "AcademicYear",
@@ -973,6 +957,26 @@
             {
               "name": "studentId",
               "description": "The unique Firestore document ID for the student."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/schools/{schoolAlias}/users/{userId}",
+        "definition": {
+          "entityName": "UserProfile",
+          "schema": {
+            "$ref": "#/backend/entities/UserProfile"
+          },
+          "description": "Stores user profiles within a school's subcollection. This structure ensures that admins can only manage users within their own school.",
+          "params": [
+            {
+              "name": "schoolAlias",
+              "description": "The unique alias of the school."
+            },
+            {
+              "name": "userId",
+              "description": "The unique Firebase Auth UID for the user."
             }
           ]
         }

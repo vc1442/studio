@@ -58,8 +58,8 @@ export default function TeacherRegisterPage() {
 
       const batch = writeBatch(firestore);
 
-      // 2. Create UserProfile document
-      const userProfileRef = doc(firestore, 'users', user.uid);
+      // 2. Create UserProfile document in the correct subcollection
+      const userProfileRef = doc(firestore, 'schools', schoolAlias, 'users', user.uid);
       batch.set(userProfileRef, {
         id: user.uid,
         fullName: data.fullName,
@@ -222,3 +222,5 @@ export default function TeacherRegisterPage() {
     </div>
   );
 }
+
+    

@@ -50,7 +50,7 @@ function TeacherList() {
 
     const teachersQuery = useMemoFirebase(() => {
         if (!firestore || !school) return null;
-        return query(collection(firestore, 'users'), where('schoolAlias', '==', school.id), where('isTeacher', '==', true));
+        return query(collection(firestore, 'schools', school.id, 'users'), where('isTeacher', '==', true));
     }, [firestore, school]);
     const { data: teachers, isLoading: teachersLoading } = useCollection<UserProfile>(teachersQuery);
     
@@ -182,7 +182,7 @@ export default function ManageTeachersPage() {
 
         const batch = writeBatch(firestore);
 
-        const userProfileRef = doc(firestore, 'users', user.uid);
+        const userProfileRef = doc(firestore, 'schools', school.id, 'users', user.uid);
         batch.set(userProfileRef, {
             id: user.uid,
             fullName: values.fullName,
@@ -341,3 +341,5 @@ export default function ManageTeachersPage() {
     </div>
   );
 }
+
+    

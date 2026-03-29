@@ -54,8 +54,8 @@ export default function DeveloperDashboard() {
         assignedAt: serverTimestamp(),
       });
       
-      // 3. Create User Profile (using 'users' collection as per rules)
-      const userProfileRef = doc(firestore, 'users', request.adminUserId);
+      // 3. Create User Profile (in the correct subcollection)
+      const userProfileRef = doc(firestore, 'schools', schoolAlias, 'users', request.adminUserId);
       batch.set(userProfileRef, {
         id: request.adminUserId,
         fullName: request.adminFullName,
@@ -159,3 +159,5 @@ export default function DeveloperDashboard() {
     </div>
   );
 }
+
+    

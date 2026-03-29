@@ -24,8 +24,7 @@ service cloud.firestore {
     function isTeacherForSchool(schoolAlias) {
         // Based on the 'isTeacher' flag on the user's profile.
         return isSignedIn()
-            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.schoolAlias == schoolAlias
-            && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.isTeacher == true;
+            && get(/databases/$(database)/documents/schools/$(schoolAlias)/users/$(request.auth.uid)).data.isTeacher == true;
     }
 
     // --- Developer-Only Collections ---
@@ -51,12 +50,6 @@ service cloud.firestore {
       allow write: if isDeveloper();
     }
 
-    match /users/{userId} {
-      // A user can read/write their own profile.
-      // A developer can read/write any profile (necessary for school approval process).
-      allow read, write: if (isSignedIn() && request.auth.uid == userId) || isDeveloper();
-    }
-
     // --- Public & School-Specific Data ---
     match /schools/{schoolAlias} {
       // Anyone can read a school's public profile to verify its existence.
@@ -71,8 +64,15 @@ service cloud.firestore {
       // Student records are now nested under their school
       match /students/{studentDocId} {
         // Only the admin of this specific school can read or write student data.
-        // This is a simple and secure rule that solves the previous permission issues.
         allow read, write: if isAdminForSchool(schoolAlias);
+      }
+      
+      // User profiles are nested under their school
+      match /users/{userId} {
+        // Admin of this school can do anything.
+        allow read, write: if isAdminForSchool(schoolAlias);
+        // A user can update their own profile, but not change their schoolAlias
+        allow update: if request.auth.uid == userId && request.resource.data.schoolAlias == resource.data.schoolAlias;
       }
 
       // Marks

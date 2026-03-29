@@ -52,7 +52,7 @@ export default function ManageSchoolsPage() {
         
         const adminId = rolesSnapshot.docs[0].id;
         
-        const userDocRef = doc(firestore, 'users', adminId);
+        const userDocRef = doc(firestore, 'schools', selectedSchool.id, 'users', adminId);
         const userDoc = await getDoc(userDocRef);
 
         if (userDoc.exists()) {
@@ -221,3 +221,5 @@ export default function ManageSchoolsPage() {
     </>
   );
 }
+
+    
