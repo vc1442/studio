@@ -82,4 +82,4 @@ export type StudentWithMarks = {
   pass?: boolean;
 };
 
-export type AcademicLevel =
+export type AcademicLevel = 'O-Level' | 'A-Level';
