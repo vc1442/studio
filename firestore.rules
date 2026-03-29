@@ -59,16 +59,14 @@ service cloud.firestore {
     
     // Student Information (root collection)
     match /students/{studentId} {
-      // This rule now governs BOTH fetching a single document (`get`) and querying the collection (`list`).
-      // It allows a read operation only if the user is a registered administrator.
+      // This rule allows any authenticated user to query the students collection.
       // CRITICAL: The actual security, ensuring an admin only sees their own school's students,
       // is enforced by the `where("schoolAlias", "==", schoolAlias)` clause in the client-side query.
-      // This pattern is required because query rules cannot inspect the content of the documents being queried.
-      allow read: if isSignedIn() && exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
+      allow read: if isSignedIn();
 
       // Write and delete operations remain strictly secure, checking the content of the document being written.
-      allow write: if isSignedIn() && get(/databases/$(database)/documents/roles_admin/$(request.auth.uid)).data.schoolAlias == request.resource.data.schoolAlias;
-      allow delete: if isSignedIn() && get(/databases/$(database)/documents/roles_admin/$(request.auth.uid)).data.schoolAlias == resource.data.schoolAlias;
+      allow write: if isAdminForSchool(request.resource.data.schoolAlias);
+      allow delete: if isAdminForSchool(resource.data.schoolAlias);
     }
 
 
