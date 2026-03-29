@@ -1,7 +1,7 @@
 'use client'
 
 import { DataGridA3, GradeBoundaries } from "@/components/ui/DataGridA3";
-import { olevelSubjects } from "@/lib/subjects";
+import { orderedOLevelSubjects } from "@/lib/subjects";
 import { StudentWithMarks } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { useAdmin } from "@/context/AdminContext";
@@ -87,7 +87,7 @@ export default function OLevelBroadsheetPage() {
         mode="broadsheet"
         academicLevel="O-Level"
         students={dummyStudents}
-        subjects={olevelSubjects}
+        subjects={orderedOLevelSubjects}
         schoolName={school.name}
         examTitle="O-Level Mock Examination 2024"
         schoolAddress={school.address}

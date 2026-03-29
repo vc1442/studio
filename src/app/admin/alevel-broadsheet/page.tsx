@@ -1,7 +1,7 @@
 'use client'
 
 import { DataGridA3, GradeBoundaries } from "@/components/ui/DataGridA3";
-import { alevelSubjects } from "@/lib/subjects";
+import { orderedALevelSubjects } from "@/lib/subjects";
 import { StudentWithMarks } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { useAdmin } from "@/context/AdminContext";
@@ -81,7 +81,7 @@ export default function ALevelBroadsheetPage() {
         mode="broadsheet"
         academicLevel="A-Level"
         students={dummyStudents}
-        subjects={alevelSubjects}
+        subjects={orderedALevelSubjects}
         schoolName={school.name}
         examTitle="A-Level Mock Examination 2024"
         schoolAddress={school.address}

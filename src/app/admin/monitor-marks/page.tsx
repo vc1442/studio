@@ -1,7 +1,7 @@
 'use client'
 import { useState, useMemo } from "react";
 import { DataGridA3, GradeBoundaries } from "@/components/ui/DataGridA3";
-import { olevelSubjects, alevelSubjects } from "@/lib/subjects";
+import { orderedOLevelSubjects, orderedALevelSubjects } from "@/lib/subjects";
 import { StudentWithMarks, AcademicLevel, Subject } from "@/lib/types";
 import { Button } from "@/components/ui/button";
 import { useAdmin } from "@/context/AdminContext";
@@ -68,9 +68,9 @@ export default function MonitorMarksPage() {
   const subjectsForMonitoring = useMemo(() => {
     let subjectList: Subject[] = [];
     if (level === 'O-Level') {
-      subjectList = olevelSubjects;
+      subjectList = orderedOLevelSubjects;
     } else if (level === 'A-Level') {
-      subjectList = alevelSubjects;
+      subjectList = orderedALevelSubjects;
     }
 
     // Augment with dummy teacher info

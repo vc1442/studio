@@ -44,3 +44,21 @@ export const alevelSubjects: Subject[] = [
   { code: '0795', name: 'COMPUTER SCIENCES', abbr: 'C.SC' },
   { code: '0796', name: 'INFO AND COMM. TECH', abbr: 'ICT' },
 ];
+
+// User-defined order
+const olevelOrder = ['ENGL', 'MATH', 'FRE', 'ECO', 'GEO', 'C.SC', 'CHEM', 'PHY', 'HIST', 'LIT', 'BIO', 'COMM', 'CZE', 'A.MATH'];
+const alevelOrder = ['CHEM', 'BIO', 'HIST', 'ECO', 'GEO', 'PMS', 'PMM', 'ICT', 'GGY', 'ENGL', 'LIT', 'PHILO', 'REL.S', 'F.MATH', 'F.S.N'];
+
+// Helper function to sort subjects based on a given order, keeping unsorted ones at the end
+const sortSubjects = (subjects: Subject[], order: string[]): Subject[] => {
+    const orderedPart = order
+        .map(abbr => subjects.find(s => s.abbr === abbr))
+        .filter((s): s is Subject => s !== undefined);
+    
+    const remainingPart = subjects.filter(s => !order.includes(s.abbr));
+    
+    return [...orderedPart, ...remainingPart];
+};
+
+export const orderedOLevelSubjects = sortSubjects(olevelSubjects, olevelOrder);
+export const orderedALevelSubjects = sortSubjects(alevelSubjects, alevelOrder);
