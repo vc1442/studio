@@ -10,10 +10,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 // Using A-Level specific data
 const dummyStudents: StudentWithMarks[] = [
   {
-    id: '1',
+    id: 'GHSB-U6S1-01',
     fullName: 'Ngufor Peter',
-    studentIdentifier: 'GHSB/A/23/001',
-    gender: 'Male',
+    sex: 'M',
     marks: {
       '0780': { score: 88, grade: 'A' }, // PHY
       '0715': { score: 92, grade: 'A' }, // CHEM
@@ -23,10 +22,9 @@ const dummyStudents: StudentWithMarks[] = [
     }
   },
   {
-    id: '2',
+    id: 'GHSB-U6A2-01',
     fullName: 'Fonguh Ashley',
-    studentIdentifier: 'GHSB/A/23/002',
-    gender: 'Female',
+    sex: 'F',
     marks: {
       '0735': { score: 95, grade: 'A' }, // LIT
       '0760': { score: 88, grade: 'A' }, // HIST
@@ -36,10 +34,9 @@ const dummyStudents: StudentWithMarks[] = [
     }
   },
   {
-    id: '3',
+    id: 'GHSB-U6S1-02',
     fullName: 'Zidane Zong',
-    studentIdentifier: 'GHSB/A/23/003',
-    gender: 'Male',
+    sex: 'M',
     marks: {
       '0780': { score: 35, grade: 'F' }, // PHY
       '0715': { score: 45, grade: 'E' }, // CHEM

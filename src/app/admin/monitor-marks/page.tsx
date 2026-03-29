@@ -13,10 +13,9 @@ import { ArrowLeft } from "lucide-react";
 
 const dummyStudents: StudentWithMarks[] = [
   {
-    id: '1',
+    id: 'GHSB-F5S-01',
     fullName: 'Abanda Herman',
-    studentIdentifier: 'GHSB/S/23/001',
-    gender: 'Male',
+    sex: 'M',
     marks: {
       '0570': { score: 85, grade: 'A', teacherId: 't1', submittedAt: new Date('2024-05-20') },
       '0580': { score: 92, grade: 'A', teacherId: 't2', submittedAt: new Date('2024-05-21') },
@@ -26,10 +25,9 @@ const dummyStudents: StudentWithMarks[] = [
     }
   },
   {
-    id: '2',
+    id: 'GHSB-F5S-02',
     fullName: 'Bongwong Faith',
-    studentIdentifier: 'GHSB/S/23/002',
-    gender: 'Female',
+    sex: 'F',
     marks: {
       '0570': { score: 95, grade: 'A', teacherId: 't1', submittedAt: new Date('2024-05-20') },
       '0580': { score: 88, grade: 'A', teacherId: 't2', submittedAt: new Date('2024-05-21') },

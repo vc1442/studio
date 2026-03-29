@@ -420,63 +420,51 @@
       "properties": {
         "id": {
           "type": "string",
-          "description": "Unique identifier for the student."
+          "description": "The auto-generated student ID, e.g., GHSBF5A01."
         },
-        "schoolAlias": {
-          "type": "string",
-          "description": "Reference to the School entity's alias this student attends. (Relationship: School 1:N Student)"
-        },
-        "academicYearId": {
-          "type": "string",
-          "description": "Reference to the AcademicYear.id this student is enrolled in. (Relationship: AcademicYear 1:N Student)"
-        },
-        "classId": {
-          "type": "string",
-          "description": "Reference to the Class.id this student belongs to. (Relationship: Class 1:N Student)"
-        },
-        "studentIdentifier": {
-          "type": "string",
-          "description": "The unique, school-generated student ID (e.g., 'GHSB/S/23/001')."
-        },
-        "fullName": {
+        "name": {
           "type": "string",
           "description": "The full name of the student."
         },
-        "gender": {
+        "sex": {
           "type": "string",
-          "description": "The gender of the student (e.g., 'Male', 'Female')."
+          "enum": [
+            "M",
+            "F"
+          ],
+          "description": "The gender of the student."
         },
-        "dateOfBirth": {
+        "class": {
           "type": "string",
-          "description": "The student's date of birth.",
-          "format": "date"
+          "description": "The class the student belongs to, e.g., 'FORM FIVE ARTS'."
         },
-        "parentIds": {
-          "type": "array",
-          "description": "References to UserProfile.id of parents/guardians associated with this student. (Relationship: UserProfile N:M Student)",
-          "items": {
-            "type": "string"
-          }
-        },
-        "registeredAt": {
+        "schoolAlias": {
           "type": "string",
-          "description": "Timestamp when the student was registered.",
-          "format": "date-time"
+          "description": "Reference to the School entity's alias this student attends."
         },
-        "updatedAt": {
+        "series": {
           "type": "string",
-          "description": "Timestamp of the last update to the student's details.",
-          "format": "date-time"
+          "description": "The A-Level series for the student, e.g., 'S1'."
+        },
+        "parentName": {
+          "type": "string",
+          "description": "The name of the student's parent or guardian."
+        },
+        "parentPhone": {
+          "type": "string",
+          "description": "The phone number of the student's parent or guardian."
+        },
+        "residence": {
+          "type": "string",
+          "description": "The student's place of residence."
         }
       },
       "required": [
         "id",
-        "schoolAlias",
-        "academicYearId",
-        "classId",
-        "studentIdentifier",
-        "fullName",
-        "registeredAt"
+        "name",
+        "sex",
+        "class",
+        "schoolAlias"
       ]
     },
     "GradeBoundary": {
@@ -1023,54 +1011,18 @@
           ]
         }
       },
-      {
-        "path": "/schools/{schoolAlias}/academicYears/{academicYearId}/classes/{classId}",
-        "definition": {
-          "entityName": "Class",
-          "schema": {
-            "$ref": "#/backend/entities/Class"
-          },
-          "description": "Stores classes specific to a school and academic year. Accessible by the administrator of the '{schoolAlias}'. The document implicitly contains 'schoolAlias' and 'academicYearId' through its path.",
-          "params": [
-            {
-              "name": "schoolAlias",
-              "description": "The unique alias of the school."
-            },
-            {
-              "name": "academicYearId",
-              "description": "Unique identifier for the academic year."
-            },
-            {
-              "name": "classId",
-              "description": "Unique identifier for the class."
-            }
-          ]
-        }
-      },
-      {
-        "path": "/schools/{schoolAlias}/academicYears/{academicYearId}/classes/{classId}/students/{studentId}",
+       {
+        "path": "/students/{studentId}",
         "definition": {
           "entityName": "Student",
           "schema": {
             "$ref": "#/backend/entities/Student"
           },
-          "description": "Stores student enrollment details for a specific class, academic year, and school. Accessible by the administrator of '{schoolAlias}', and parents linked via the denormalized 'parentIds' array.",
+          "description": "Stores individual student records. Each document is identified by the auto-generated student ID and contains a schoolAlias for data isolation.",
           "params": [
             {
-              "name": "schoolAlias",
-              "description": "The unique alias of the school."
-            },
-            {
-              "name": "academicYearId",
-              "description": "Unique identifier for the academic year."
-            },
-            {
-              "name": "classId",
-              "description": "Unique identifier for the class."
-            },
-            {
               "name": "studentId",
-              "description": "Unique identifier for the student."
+              "description": "The unique, auto-generated student ID."
             }
           ]
         }
@@ -1188,6 +1140,6 @@
         }
       }
     ],
-    "reasoning": "The recommended Firestore structure prioritizes **Authorization Independence** and **Structural Segregation** to ensure simple, robust, and debuggable security rules. \n\n**Authorization Independence via Denormalization:**\n\n1.  **Mark Documents (`/schools/{schoolAlias}/academicYears/{academicYearId}/marks/{markId}`):** These documents are critical for various user types (teachers, admins, parents). To achieve authorization independence, all necessary context for access control is denormalized directly into the `Mark` document. This includes `schoolAlias`, `academicYearId`, `studentId`, `teacherId`, `mockTypeId`, and `subjectId`. This allows security rules to check `request.auth.uid == resource.data.teacherId` for teacher access, or efficiently query for marks belonging to a student (which a parent can own) using `studentId`. This eliminates the need for expensive and complex `get()` calls to parent `Class` or `Student` documents within mark rules, directly supporting atomic operations and simpler debugging.\n\n2.  **Student Documents (`/schools/{schoolAlias}/academicYears/{academicYearId}/classes/{classId}/students/{studentId}`):** The `parentIds` field, an array of Firebase Auth UIDs, is stored directly in each `Student` document. This enables a parent to securely `list` all their associated students by querying `parentIds array-contains request.auth.uid`. Similarly, `schoolAlias`, `academicYearId`, and `classId` are naturally part of the document's hierarchical path, making direct path matching for admin rules straightforward.\n\n3.  **TeacherSubjectAssignment Documents (`/schools/{schoolAlias}/academicYears/{academicYearId}/teacherSubjectAssignments/{assignmentId}`):** The `teacherId`, `schoolAlias`, and `academicYearId` fields are denormalized into the assignment document. This allows a teacher to `list` their own assignments by checking `resource.data.teacherId == request.auth.uid` without traversing multiple parent collections.\n\n4.  **Admin and User Profiles (`/roles_admin/{adminUserId}`, `/users/{userId}`):** Admin roles are stored in a top-level collection `/roles_admin` using the `adminUserId` as the document ID. This enables quick `get()` operations in security rules (e.g., `get(/roles_admin/$(request.auth.uid)).exists()`) to establish global admin status for a particular school, which is then used to grant broader access to the school's subcollections. User profiles are directly linked to `request.auth.uid` via the `/users/{userId}` path, ensuring direct ownership.\n\n**Querying for Authorization & Performance (QAPs):**\n\n1.  **Structural Segregation:** Data with different security postures is separated into distinct collections or subcollections. For instance, global static data (e.g., `academicYears`, `subjects`) is at the top level and publicly readable, while school-specific operational data (e.g., `classes`, `students`, `marks`) is nested under `/schools/{schoolAlias}/...`. This prevents unintended data exposure and simplifies rules by ensuring all documents within a given path share similar access requirements.\n\n2.  **Efficient `list` Operations:**\n    *   **Admin Access:** For school-specific data, rules can check `request.path[2] == get(/roles_admin/$(request.auth.uid)).data.schoolAlias` (or equivalent checks on the document's denormalized `schoolAlias` field). This allows administrators to `list` all data within their assigned school's context.\n    *   **Teacher Access (e.g., Marks, Assignments):** Teachers can securely `list` their own marks or assignments by filtering on the denormalized `teacherId` field (e.g., `db.collection('marks').where('teacherId', '==', request.auth.uid)`). Rules ensure that `resource.data.teacherId == request.auth.uid` on writes and reads.\n    *   **Parent Access (e.g., Students, Marks):** Parents can `list` their children's `Student` documents by querying like `db.collection('students').where('parentIds', 'array-contains', request.auth.uid)`. Once they have their children's `studentId`s, they can then `list` their `Mark` documents by querying `db.collection('marks').where('studentId', 'in', parentOwnedStudentIds)`. The denormalized `studentId` in `Mark` documents is crucial for this efficient parent-specific `list` without cross-collection `get()` operations.\n\n3.  **Explicit State Modeling:** The `SchoolRequest` uses a `status` field (`pending`, `approved`, `rejected`) for clear workflow management. `Mark` documents include an `isLocked` boolean to prevent further teacher edits, enabling robust admin control.\n\nThis design minimizes reliance on cross-document `get()` calls in rules (especially for granular data like marks), enables atomic batch operations for approvals, and supports complex `list` queries from different user roles securely and efficiently."
+    "reasoning": "The recommended Firestore structure prioritizes **Authorization Independence** and **Structural Segregation** to ensure simple, robust, and debuggable security rules. \n\n**Authorization Independence via Denormalization:**\n\n1.  **Mark Documents (`/schools/{schoolAlias}/academicYears/{academicYearId}/marks/{markId}`):** These documents are critical for various user types (teachers, admins, parents). To achieve authorization independence, all necessary context for access control is denormalized directly into the `Mark` document. This includes `schoolAlias`, `academicYearId`, `studentId`, `subjectId`, `mockTypeId`, `teacherId`, and `isLocked`. This allows security rules to check `request.auth.uid == resource.data.teacherId` for teacher access, or efficiently query for marks belonging to a student (which a parent can own) using `studentId`. This eliminates the need for expensive and complex `get()` calls to parent `Class` or `Student` documents within mark rules, directly supporting atomic operations and simpler debugging.\n\n2.  **Student Documents (`/students/{studentId}`):** Student documents are now in a top-level collection. Each student document contains a `schoolAlias` and `class` field, allowing for direct querying and isolation. Parent access can be managed by storing parent UIDs in an array within the student document, enabling efficient queries like `db.collection('students').where('parentIds', 'array-contains', request.auth.uid)`.\n\n3.  **TeacherSubjectAssignment Documents (`/schools/{schoolAlias}/academicYears/{academicYearId}/teacherSubjectAssignments/{assignmentId}`):** The `teacherId`, `schoolAlias`, and `academicYearId` fields are denormalized into the assignment document. This allows a teacher to `list` their own assignments by checking `resource.data.teacherId == request.auth.uid` without traversing multiple parent collections.\n\n4.  **Admin and User Profiles (`/roles_admin/{adminUserId}`, `/users/{userId}`):** Admin roles are stored in a top-level collection `/roles_admin` using the `adminUserId` as the document ID. This enables quick `get()` operations in security rules (e.g., `get(/roles_admin/$(request.auth.uid)).exists()`) to establish global admin status for a particular school, which is then used to grant broader access to the school's subcollections. User profiles are directly linked to `request.auth.uid` via the `/users/{userId}` path, ensuring direct ownership.\n\n**Querying for Authorization & Performance (QAPs):**\n\n1.  **Structural Segregation:** Data with different security postures is separated into distinct collections or subcollections. For instance, global static data (e.g., `academicYears`, `subjects`) is at the top level and publicly readable, while school-specific operational data (e.g., `marks`) is nested under `/schools/{schoolAlias}/...`. This prevents unintended data exposure and simplifies rules by ensuring all documents within a given path share similar access requirements.\n\n2.  **Efficient `list` Operations:**\n    *   **Admin Access:** For school-specific data, rules can check `request.path[2] == get(/roles_admin/$(request.auth.uid)).data.schoolAlias` (or equivalent checks on the document's denormalized `schoolAlias` field). This allows administrators to `list` all data within their assigned school's context.\n    *   **Teacher Access (e.g., Marks, Assignments):** Teachers can securely `list` their own marks or assignments by filtering on the denormalized `teacherId` field (e.g., `db.collection('marks').where('teacherId', '==', request.auth.uid)`). Rules ensure that `resource.data.teacherId == request.auth.uid` on writes and reads.\n    *   **Parent Access (e.g., Students, Marks):** Parents can `list` their children's `Student` documents by querying like `db.collection('students').where('parentIds', 'array-contains', request.auth.uid)`. Once they have their children's `studentId`s, they can then `list` their `Mark` documents by querying `db.collection('marks').where('studentId', 'in', parentOwnedStudentIds)`. The denormalized `studentId` in `Mark` documents is crucial for this efficient parent-specific `list` without cross-collection `get()` operations.\n\n3.  **Explicit State Modeling:** The `SchoolRequest` uses a `status` field (`pending`, `approved`, `rejected`) for clear workflow management. `Mark` documents include an `isLocked` boolean to prevent further teacher edits, enabling robust admin control.\n\nThis design minimizes reliance on cross-document `get()` calls in rules (especially for granular data like marks), enables atomic batch operations for approvals, and supports complex `list` queries from different user roles securely and efficiently."
   }
 }

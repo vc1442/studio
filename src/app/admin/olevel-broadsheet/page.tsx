@@ -10,10 +10,9 @@ import { Skeleton } from "@/components/ui/skeleton";
 // Extended dummy data for a more realistic broadsheet
 const dummyStudents: StudentWithMarks[] = [
   {
-    id: '1',
+    id: 'GHSB-F5A-01',
     fullName: 'Abanda Herman',
-    studentIdentifier: 'GHSB/S/23/001',
-    gender: 'Male',
+    sex: 'M',
     marks: {
       '0570': { score: 85, grade: 'A' }, '0580': { score: 92, grade: 'A' }, '0515': { score: 78, grade: 'B' },
       '0530': { score: 65, grade: 'C' }, '0550': { score: 71, grade: 'B' }, '0510': { score: 55, grade: 'C' },
@@ -22,10 +21,9 @@ const dummyStudents: StudentWithMarks[] = [
     }
   },
   {
-    id: '2',
+    id: 'GHSB-F5A-02',
     fullName: 'Bongwong Faith',
-    studentIdentifier: 'GHSB/S/23/002',
-    gender: 'Female',
+    sex: 'F',
     marks: {
       '0570': { score: 95, grade: 'A' }, '0580': { score: 88, grade: 'A' }, '0515': { score: 81, grade: 'A' },
       '0530': { score: 72, grade: 'B' }, '0550': { score: 68, grade: 'C' }, '0510': { score: 75, grade: 'B' },
@@ -33,10 +31,9 @@ const dummyStudents: StudentWithMarks[] = [
     }
   },
   {
-    id: '3',
+    id: 'GHSB-F5A-03',
     fullName: 'Chenwi Gilbert',
-    studentIdentifier: 'GHSB/S/23/003',
-    gender: 'Male',
+    sex: 'M',
     marks: {
       '0570': { score: 45, grade: 'E' }, '0580': { score: 38, grade: 'F' }, '0515': { score: 51, grade: 'D' },
       '0530': { score: 60, grade: 'C' }, '0550': { score: 62, grade: 'C' }, '0510': { score: 49, grade: 'D' },
@@ -44,10 +41,9 @@ const dummyStudents: StudentWithMarks[] = [
     }
   },
     {
-    id: '4',
+    id: 'GHSB-F5A-04',
     fullName: 'Djomo Erika',
-    studentIdentifier: 'GHSB/S/23/004',
-    gender: 'Female',
+    sex: 'F',
     marks: {
       '0570': { score: 25, grade: 'F' }, '0580': { score: 31, grade: 'F' }, '0515': { score: 40, grade: 'E' },
     }

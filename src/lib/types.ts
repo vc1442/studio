@@ -49,11 +49,23 @@ export type Mark = {
   submittedAt?: Date;
 };
 
+export type Student = {
+    id: string; // The auto-generated student ID e.g. GHSB-F5A-01
+    name: string;
+    sex: 'M' | 'F';
+    class: string; // e.g., 'FORM FIVE ARTS'
+    schoolAlias: string;
+    series?: string; // e.g., 'S1' for A-Level
+    parentName?: string;
+    parentPhone?: string;
+    residence?: string;
+};
+
+
 export type StudentWithMarks = {
   id: string;
-  studentIdentifier: string;
   fullName: string;
-  gender: 'Male' | 'Female';
+  sex: 'M' | 'F';
   marks: {
     [subjectCode: string]: Mark;
   };

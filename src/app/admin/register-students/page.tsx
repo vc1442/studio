@@ -1,287 +1,609 @@
 'use client';
 
-import { useState, useMemo } from 'react';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import * as z from 'zod';
+import { useState, useMemo, useRef } from 'react';
+import { useRouter } from 'next/navigation';
+import * as XLSX from 'xlsx';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { UserPlus, UploadCloud, FileText, Lock, ArrowLeft, Settings } from 'lucide-react';
+import { Separator } from '@/components/ui/separator';
+import { Download, Upload, Loader2, Lock, LockOpen, UserPlus, ArrowLeft } from 'lucide-react';
+import { LEVELS, ORDINARY_LEVEL_CLASSES, ADVANCED_LEVEL_CLASSES, ADVANCED_LEVEL_SERIES } from '@/lib/constants';
 import { useToast } from '@/hooks/use-toast';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import * as XLSX from 'xlsx';
-import { academicYears, olevelClasses, alevelSeries } from '@/lib/academic-structure';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { useFirestore, useMemoFirebase, useCollection, useDoc } from '@/firebase';
+import { doc, collection, query, where, writeBatch, setDoc } from 'firebase/firestore';
+import type { Student } from '@/lib/types';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from '@/components/ui/alert-dialog';
+import { Badge } from '@/components/ui/badge';
+import { useAdmin } from '@/context/AdminContext';
 
-// Schemas
-const contextSchema = z.object({
-  academicYear: z.string().nonempty("Academic Year is required"),
-  academicLevel: z.enum(['O-Level', 'A-Level']),
-  classOrSeries: z.string().nonempty("Class or Series is required"),
-});
+type NewStudentData = Partial<Omit<Student, 'id' | 'schoolAlias' | 'class'>>;
 
-const studentFormSchema = z.object({
-  fullName: z.string().min(3, 'Full name must be at least 3 characters'),
-  gender: z.enum(['Male', 'Female'], { required_error: 'Please select a gender' }),
-  // Other fields from doc can be added here if needed
-});
-
-type ParsedStudent = { Name: string; Sex: string; "Parent Name": string; "Parent Phone": string, Residence: string };
 
 export default function RegisterStudentsPage() {
-  const { toast } = useToast();
-  const [context, setContext] = useState<z.infer<typeof contextSchema> | null>(null);
-  const [isSubmitting, setIsSubmitting] = useState(false);
-  const [parsedStudents, setParsedStudents] = useState<ParsedStudent[]>([]);
-  const [isRegistrationLocked, setIsRegistrationLocked] = useState(false);
+    const router = useRouter();
+    const [level, setLevel] = useState<string | undefined>();
+    const [selectedClass, setSelectedClass] = useState<string | undefined>();
+    const [series, setSeries] = useState<string | undefined>();
+    const [uploadedStudents, setUploadedStudents] = useState<any[]>([]);
+    const [isSaving, setIsSaving] = useState(false);
+    const [isLocking, setIsLocking] = useState(false);
+    
+    const [newStudent, setNewStudent] = useState<NewStudentData>({ name: '', sex: undefined, parentName: '', parentPhone: '', residence: '' });
+    const [isRegisteringManually, setIsRegisteringManually] = useState(false);
 
-  const contextForm = useForm<z.infer<typeof contextSchema>>({
-    resolver: zodResolver(contextSchema),
-    defaultValues: { academicLevel: 'O-Level' }
-  });
+    const fileInputRef = useRef<HTMLInputElement>(null);
+    const { toast } = useToast();
 
-  const studentForm = useForm<z.infer<typeof studentFormSchema>>({
-    resolver: zodResolver(studentFormSchema),
-    defaultValues: { fullName: '' },
-  });
+    const firestore = useFirestore();
+    const { school } = useAdmin();
+    const schoolAlias = school?.id;
+    
+    const studentsQuery = useMemoFirebase(() => {
+        if (!firestore || !selectedClass || !schoolAlias) return null;
+        return query(
+          collection(firestore, "students"),
+          where("class", "==", selectedClass),
+          where("schoolAlias", "==", schoolAlias)
+        );
+    }, [firestore, selectedClass, schoolAlias]);
 
-  const watchedLevel = contextForm.watch('academicLevel');
+    const { data: registeredStudents, isLoading: areStudentsLoading } = useCollection<Student>(studentsQuery);
+    
+    const registrationStatusRef = useMemoFirebase(() => {
+        if (!firestore || !selectedClass || !schoolAlias) return null;
+        const statusId = `${schoolAlias}_${selectedClass.replace(/ /g, '_')}`;
+        return doc(firestore, 'classRegistrationStatus', statusId);
+    }, [firestore, selectedClass, schoolAlias]);
 
-  const availableClassesOrSeries = useMemo(() => {
-    if (watchedLevel === 'O-Level') return olevelClasses;
-    if (watchedLevel === 'A-Level') return [...alevelSeries.science, ...alevelSeries.arts];
-    return [];
-  }, [watchedLevel]);
+    const { data: registrationStatus, isLoading: isStatusLoading } = useDoc<{ isLocked: boolean }>(registrationStatusRef);
 
-  const handleDownloadTemplate = () => {
-    const headers = ['Name', 'Sex', 'Parent Name', 'Parent Phone', 'Residence'];
-    const ws = XLSX.utils.json_to_sheet([{}], { header: headers });
-    const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Students");
-    XLSX.writeFile(wb, "Student_Registration_Template.xlsx");
-  };
+    const isLocked = registrationStatus?.isLocked === true;
+    const isLoading = areStudentsLoading || isStatusLoading;
 
-  const handleFileUpload = (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    if (!file) return;
+    const classOptions = useMemo(() => {
+        if (level === LEVELS.ORDINARY) return ORDINARY_LEVEL_CLASSES;
+        if (level === LEVELS.ADVANCED) return ADVANCED_LEVEL_CLASSES;
+        return [];
+    }, [level]);
 
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      try {
-        const data = new Uint8Array(e.target?.result as ArrayBuffer);
-        const workbook = XLSX.read(data, { type: 'array' });
-        const sheetName = workbook.SheetNames[0];
-        const worksheet = workbook.Sheets[sheetName];
-        const json = XLSX.utils.sheet_to_json<ParsedStudent>(worksheet);
+    const seriesOptions = useMemo(() => {
+        if (level === LEVELS.ADVANCED && selectedClass && selectedClass in ADVANCED_LEVEL_SERIES) {
+            // @ts-ignore
+            return ADVANCED_LEVEL_SERIES[selectedClass];
+        }
+        return [];
+    }, [level, selectedClass]);
+    
+    const handleLevelChange = (value: string) => {
+        setLevel(value);
+        setSelectedClass(undefined);
+        setSeries(undefined);
+        setUploadedStudents([]);
+    }
+
+    const handleClassChange = (value: string) => {
+        setSelectedClass(value);
+        setSeries(undefined);
+        setUploadedStudents([]);
+    }
+    
+    const handleDownloadTemplate = () => {
+        if (!selectedClass || !level) return;
+
+        const schoolName = school?.name || "BlingsMock Digital";
+
+        const data: (string | number)[][] = [
+            [schoolName],
+            [`Class: ${selectedClass} | Level: ${level}`],
+            [],
+        ];
+
+        const columns = ['Name', 'Sex', 'Parent Name', 'Parent Phone', 'Residence'];
+        data.push(columns);
+        data.push(['Jane Doe (Example)', 'F', 'John Doe', '671234567', 'Buea']);
         
-        // Basic validation
-        if (json.length > 0 && ('Name' in json[0] && 'Sex' in json[0])) {
-            setParsedStudents(json);
-            toast({
-              title: "File Uploaded",
-              description: `${json.length} student records loaded for preview.`,
-            });
-        } else {
-             toast({
-              variant: "destructive",
-              title: "Invalid File Format",
-              description: "The Excel file must contain 'Name' and 'Sex' columns.",
-            });
+        const ws = XLSX.utils.aoa_to_sheet(data);
+
+        const merge1 = { s: { r: 0, c: 0 }, e: { r: 0, c: columns.length - 1 } };
+        const merge2 = { s: { r: 1, c: 0 }, e: { r: 1, c: columns.length - 1 } };
+        ws['!merges'] = [merge1, merge2];
+        
+        const colWidths = [{ wch: 30 }, { wch: 5 }, { wch: 30 }, { wch: 15 }, { wch: 20 }];
+        ws['!cols'] = colWidths;
+
+        const wb = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(wb, ws, 'Student Registration');
+
+        XLSX.writeFile(wb, `${selectedClass.replace(/ /g, '_')}_template.xlsx`);
+    };
+
+    const handleUploadClick = () => {
+        fileInputRef.current?.click();
+    };
+
+    const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+        const file = event.target.files?.[0];
+        if (!file || !selectedClass) return;
+
+        const reader = new FileReader();
+        reader.onload = (e) => {
+            try {
+                const data = e.target.result;
+                const workbook = XLSX.read(data, { type: 'array' });
+                const sheetName = workbook.SheetNames[0];
+                const worksheet = workbook.Sheets[sheetName];
+
+                const rows: any[][] = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false });
+
+                const headerRowIndex = rows.findIndex(row => 
+                    row.some(cell => typeof cell === 'string' && cell.toLowerCase().trim() === 'name')
+                );
+                
+                if (headerRowIndex === -1) {
+                    throw new Error("Invalid template format. Header row containing 'Name' not found.");
+                }
+
+                const headers = rows[headerRowIndex].map(h => String(h).trim());
+                const dataRows = rows.slice(headerRowIndex + 1);
+
+                const studentData = dataRows.map(row => {
+                    const studentObject: { [key: string]: any } = {};
+                    headers.forEach((header, index) => {
+                        studentObject[header] = row[index];
+                    });
+                    return studentObject;
+                }).filter(student => student.Name); 
+
+                if (studentData.length === 0) {
+                     toast({
+                        variant: "destructive",
+                        title: "No Students Found",
+                        description: "The uploaded file does not seem to contain any student data in the expected format.",
+                    });
+                    return;
+                }
+                
+                setUploadedStudents(studentData);
+                toast({
+                    title: "Upload Successful",
+                    description: `Successfully processed ${studentData.length} student records for ${selectedClass}.`,
+                });
+            } catch (error) {
+                console.error("Error processing Excel file:", error);
+                const errorMessage = error instanceof Error ? error.message : "An unknown error occurred.";
+                toast({
+                    variant: "destructive",
+                    title: "Upload Failed",
+                    description: `There was an error processing the Excel file. ${errorMessage}`,
+                });
+            }
+        };
+        reader.readAsArrayBuffer(file);
+        if (event.target) {
+            event.target.value = '';
+        }
+    };
+    
+    const reRegisterStudentsWithNewList = async (newStudentList: Partial<Student>[]) => {
+        if (!firestore || !selectedClass || !schoolAlias) {
+             toast({ variant: 'destructive', title: 'Cannot Register Students', description: 'School information is missing.' });
+            return;
         }
 
-      } catch (error) {
-        console.error("Error parsing Excel file:", error);
-        toast({
-          variant: "destructive",
-          title: "File Read Error",
-          description: "There was an issue reading the uploaded file.",
-        });
-      }
+        const classAbbr = selectedClass
+            .replace('FORM FIVE', 'F5')
+            .replace('UPPER SIXTH', 'U6')
+            .replace(' ARTS', 'A')
+            .replace(' SCIENCE', 'SC')
+            .replace(/ /g, '');
+
+        newStudentList.sort((a, b) => (a.name || '').localeCompare(b.name || ''));
+
+        try {
+            const batch = writeBatch(firestore);
+
+            if (registeredStudents && registeredStudents.length > 0) {
+                registeredStudents.forEach(student => {
+                    const studentDocRef = doc(firestore, 'students', student.id);
+                    batch.delete(studentDocRef);
+                });
+            }
+            
+            newStudentList.forEach((student, index) => {
+                const studentNumber = index + 1;
+                const studentId = `${schoolAlias.toUpperCase()}${classAbbr}${String(studentNumber).padStart(2, '0')}`;
+                
+                const studentDocRef = doc(firestore, 'students', studentId);
+                const studentData: Student = {
+                    id: studentId,
+                    name: student.name || 'Unknown',
+                    sex: student.sex || 'M',
+                    class: selectedClass,
+                    schoolAlias: schoolAlias,
+                    parentName: student.parentName,
+                    parentPhone: String(student.parentPhone || ''),
+                    residence: student.residence,
+                };
+                if (level === LEVELS.ADVANCED && series) {
+                    studentData.series = series;
+                }
+                batch.set(studentDocRef, studentData);
+            });
+            
+            await batch.commit();
+            return true;
+        } catch(error) {
+            console.error("Error re-registering students:", error);
+            toast({ variant: 'destructive', title: 'Registration Failed', description: 'Could not save students to the database.' });
+            return false;
+        }
     };
-    reader.readAsArrayBuffer(file);
-    // Reset file input to allow re-uploading the same file
-    event.target.value = '';
-  };
-  
-  const handleConfirmBulkUpload = () => {
-    setIsSubmitting(true);
-    // TODO: Implement actual Firestore write logic
-    console.log("Registering bulk students:", context, parsedStudents);
-    toast({
-      title: 'Bulk Registration Confirmed',
-      description: `${parsedStudents.length} students have been added to the class.`,
-    });
-    setTimeout(() => {
-      setParsedStudents([]);
-      setIsSubmitting(false);
-    }, 1000);
-  };
+    
+    const handleConfirmRegistration = async () => {
+        if (isLocked) {
+            toast({ variant: 'destructive', title: 'Registration Locked', description: 'Registration for this class is locked and IDs cannot be changed.' });
+            return;
+        }
+        setIsSaving(true);
+        
+        const studentMap = new Map<string, Partial<Student>>();
 
-  const onSingleSubmit = (values: z.infer<typeof studentFormSchema>) => {
-    setIsSubmitting(true);
-     // TODO: Implement actual Firestore write logic
-    console.log('Registering single student:', context, values);
-    toast({
-      title: 'Student Registered',
-      description: `${values.fullName} has been added to the class.`,
-    });
-    setTimeout(() => {
-      studentForm.reset();
-      setIsSubmitting(false);
-    }, 1000);
-  };
+        (registeredStudents || []).forEach(s => studentMap.set(s.name, s));
 
-  const handleLockRegistration = () => {
-    // TODO: Implement actual Firestore write logic
-    setIsRegistrationLocked(true);
-    toast({
-        title: "Registration Locked",
-        description: "Student IDs are now permanent. No further registrations are allowed for this class.",
-    })
-  };
-  
-  const selectedClassName = useMemo(() => {
-    if(!context?.classOrSeries) return '';
-    const found = availableClassesOrSeries.find(c => c.id === context.classOrSeries);
-    return found?.name || '';
-  }, [context, availableClassesOrSeries]);
+        uploadedStudents.forEach(s => {
+            const studentName = s['Name'];
+            if(studentName) {
+                studentMap.set(studentName, {
+                    name: studentName,
+                    sex: s['Sex'] as 'M' | 'F',
+                    parentName: s['Parent Name'],
+                    parentPhone: String(s['Parent Phone'] || ''),
+                    residence: s['Residence']
+                });
+            }
+        });
+        
+        const success = await reRegisterStudentsWithNewList(Array.from(studentMap.values()));
+        if (success) {
+            setUploadedStudents([]);
+            toast({
+                title: "Registration Confirmed",
+                description: `Student list has been updated and re-sorted for ${selectedClass}.`,
+            });
+        }
+        setIsSaving(false);
+    };
 
-  return (
-    <div className="space-y-6">
-       <div className="flex justify-between items-start">
-        <div>
-          <h1 className="text-2xl font-bold">Register Students</h1>
-          <p className="text-muted-foreground">Add new students to your school's roster for a specific class.</p>
-        </div>
-        {context && (
-            <Button variant={isRegistrationLocked ? "destructive" : "secondary"} onClick={handleLockRegistration} disabled={isRegistrationLocked}>
-                <Lock className="w-4 h-4 mr-2" />
-                {isRegistrationLocked ? "Registration Locked" : "Lock Registration"}
-            </Button>
-        )}
-      </div>
+    const handleManualRegister = async () => {
+        if (!newStudent.name || !newStudent.sex) {
+            toast({ variant: 'destructive', title: 'Incomplete Details', description: 'Please enter at least student name and sex.' });
+            return;
+        }
+         if (isLocked) {
+            toast({ variant: 'destructive', title: 'Registration Locked', description: 'Cannot add new students to a locked class.' });
+            return;
+        }
+        setIsRegisteringManually(true);
+        const existingStudents = (registeredStudents || []).map(s => ({...s}));
+        const newStudentList = [...existingStudents, newStudent];
+        
+        const success = await reRegisterStudentsWithNewList(newStudentList);
 
-      {!context ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>Step 1: Select Registration Context</CardTitle>
-            <CardDescription>First, choose the academic year and class you want to register students into.</CardDescription>
-          </CardHeader>
-          <CardContent>
-             <Form {...contextForm}>
-              <form onSubmit={contextForm.handleSubmit(setContext)} className="space-y-6 max-w-md">
-                 <FormField control={contextForm.control} name="academicYear" render={({ field }) => (
-                    <FormItem><FormLabel>Academic Year</FormLabel>
-                        <Select onValueChange={field.onChange} defaultValue={field.value}>
-                            <FormControl><SelectTrigger><SelectValue placeholder="Select a year..." /></SelectTrigger></FormControl>
-                            <SelectContent>{academicYears.map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}</SelectContent>
-                        </Select><FormMessage />
-                    </FormItem>
-                )} />
-                 <FormField control={contextForm.control} name="academicLevel" render={({ field }) => (
-                    <FormItem><FormLabel>Academic Level</FormLabel>
-                        <Select onValueChange={(value) => { field.onChange(value); contextForm.setValue('classOrSeries', ''); }} defaultValue={field.value}>
-                            <FormControl><SelectTrigger><SelectValue placeholder="Select a level..." /></SelectTrigger></FormControl>
-                            <SelectContent>
-                                <SelectItem value="O-Level">O-Level (Form 5)</SelectItem>
-                                <SelectItem value="A-Level">A-Level (Upper 6)</SelectItem>
-                            </SelectContent>
-                        </Select><FormMessage />
-                    </FormItem>
-                )} />
-                 {watchedLevel && <FormField control={contextForm.control} name="classOrSeries" render={({ field }) => (
-                    <FormItem><FormLabel>Class / Series</FormLabel>
-                        <Select onValueChange={field.onChange} value={field.value}>
-                            <FormControl><SelectTrigger><SelectValue placeholder="Select a class or series..." /></SelectTrigger></FormControl>
-                            <SelectContent>{availableClassesOrSeries.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}</SelectContent>
-                        </Select><FormMessage />
-                    </FormItem>
-                )} />}
-                <Button type="submit">
-                    <Settings className="w-4 h-4 mr-2"/>
-                    Set Context & Proceed
-                </Button>
-              </form>
-            </Form>
-          </CardContent>
-        </Card>
-      ) : (
-      <Tabs defaultValue="single">
-        <div className="flex justify-between items-center mb-4 p-4 border rounded-lg bg-slate-50">
-             <div>
-                <p className="text-sm font-bold text-slate-800">Context: {context.academicYear} / {selectedClassName}</p>
-                <p className="text-xs text-muted-foreground">Registering students for this class. You can change this context to switch to another class.</p>
-             </div>
-             <Button variant="outline" size="sm" onClick={() => setContext(null)}>
-                <ArrowLeft className="w-4 h-4 mr-2" />
-                Change Context
-             </Button>
-        </div>
-        <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="single" disabled={isRegistrationLocked}><UserPlus className="w-4 h-4 mr-2" />Register Single Student</TabsTrigger>
-          <TabsTrigger value="bulk" disabled={isRegistrationLocked}><UploadCloud className="w-4 h-4 mr-2" />Bulk Upload via Excel</TabsTrigger>
-        </TabsList>
-        <TabsContent value="single">
-          <Card>
-            <CardHeader><CardTitle>New Student Form</CardTitle><CardDescription>Fill in the details for a single student registration.</CardDescription></CardHeader>
-            <CardContent>
-              <Form {...studentForm}>
-                <form onSubmit={studentForm.handleSubmit(onSingleSubmit)} className="space-y-6">
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                     <FormField control={studentForm.control} name="fullName" render={({ field }) => (
-                        <FormItem><FormLabel>Full Name</FormLabel><FormControl><Input placeholder="e.g., John Doe" {...field} /></FormControl><FormMessage /></FormItem>
-                    )} />
-                     <FormField control={studentForm.control} name="gender" render={({ field }) => (
-                        <FormItem><FormLabel>Gender</FormLabel>
-                            <Select onValueChange={field.onChange} defaultValue={field.value}>
-                              <FormControl><SelectTrigger><SelectValue placeholder="Select gender" /></SelectTrigger></FormControl>
-                              <SelectContent><SelectItem value="Male">Male</SelectItem><SelectItem value="Female">Female</SelectItem></SelectContent>
-                            </Select><FormMessage />
-                        </FormItem>
-                    )} />
-                  </div>
-                  <Button type="submit" disabled={isSubmitting}>{isSubmitting ? 'Registering...' : 'Register Student'}</Button>
-                </form>
-              </Form>
-            </CardContent>
-          </Card>
-        </TabsContent>
-        <TabsContent value="bulk">
-          <Card>
-            <CardHeader><CardTitle>Bulk Registration</CardTitle><CardDescription>Upload an Excel file with student data for quick registration.</CardDescription></CardHeader>
-            <CardContent className="space-y-4">
-                <ol className="list-decimal list-inside space-y-2 text-sm text-muted-foreground">
-                  <li>Download the Excel template file.</li>
-                  <li>Fill the template with your student data. Do not change the column headers.</li>
-                  <li>Upload the completed file below to preview before saving.</li>
-                </ol>
-                <div className="flex gap-4">
-                    <Button variant="secondary" onClick={handleDownloadTemplate}><FileText className="w-4 h-4 mr-2" />Download Template</Button>
-                    <div className="flex-1">
-                      <Label htmlFor="bulk-upload" className="sr-only">Upload Excel File</Label>
-                      <Input id="bulk-upload" type="file" onChange={handleFileUpload} accept=".xlsx, .xls, .csv" />
-                    </div>
+        if (success) {
+            toast({ title: 'Student Added', description: `${newStudent.name} has been added and the class list has been re-sorted.` });
+            setNewStudent({ name: '', sex: undefined, parentName: '', parentPhone: '', residence: '' });
+        }
+        setIsRegisteringManually(false);
+    };
+
+    const handleLockRegistration = async () => {
+        if (!registrationStatusRef || !selectedClass || !schoolAlias) return;
+        setIsLocking(true);
+        try {
+            await setDoc(registrationStatusRef, { 
+                id: registrationStatusRef.id,
+                schoolAlias: schoolAlias,
+                class: selectedClass,
+                isLocked: true 
+            }, { merge: true });
+            toast({ title: 'Class Registration Locked', description: `Student IDs for ${selectedClass} are now permanent.` });
+        } catch(error) {
+            console.error("Error locking registration:", error);
+            toast({ variant: 'destructive', title: 'Lock Failed', description: 'Could not lock registration for this class.' });
+        } finally {
+            setIsLocking(false);
+        }
+    };
+
+
+    if (!school) {
+        return (
+            <Card>
+                <CardHeader>
+                    <CardTitle>Student Registration Setup</CardTitle>
+                </CardHeader>
+                <CardContent className="flex items-center justify-center p-8">
+                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                    <p className="ml-4">Loading School Settings...</p>
+                </CardContent>
+            </Card>
+        );
+    }
+    
+    return (
+        <div className="space-y-8">
+            <div className="flex justify-between items-start">
+                <div>
+                    <h1 className="text-3xl font-bold">Register Students</h1>
+                    <p className="text-muted-foreground">
+                        Manage student enrollment for different classes and series.
+                    </p>
                 </div>
-                {parsedStudents.length > 0 && (
-                    <div className="mt-6">
-                        <h3 className="font-bold mb-2">Preview Data ({parsedStudents.length} records)</h3>
-                         <div className="max-h-60 overflow-y-auto border rounded-lg">
-                            <Table>
-                                <TableHeader className="sticky top-0 bg-slate-50"><TableRow>{Object.keys(parsedStudents[0] || {}).map(key => <TableHead key={key}>{key}</TableHead>)}</TableRow></TableHeader>
-                                <TableBody>{parsedStudents.map((student, idx) => (<TableRow key={idx}>{Object.values(student).map((value, vIdx) => <TableCell key={vIdx}>{value}</TableCell>)}</TableRow>))}</TableBody>
-                            </Table>
-                         </div>
-                         <Button onClick={handleConfirmBulkUpload} className="mt-4" disabled={isSubmitting}>{isSubmitting ? 'Registering...' : `Confirm & Register ${parsedStudents.length} Students`}</Button>
+                 <Button variant="outline" onClick={() => router.push(`/admin?school=${schoolAlias}`)}><ArrowLeft className="mr-2 h-4 w-4"/> Back to Dashboard</Button>
+            </div>
+             <Card>
+                <CardHeader>
+                    <CardTitle>Student Registration Setup</CardTitle>
+                    <CardDescription>Select the class to register students. Student IDs are auto-generated based on alphabetical order upon each update, until the class registration is locked.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                        <div className="grid gap-2">
+                            <Label>Level</Label>
+                            <Select value={level} onValueChange={handleLevelChange}>
+                                <SelectTrigger><SelectValue placeholder="Select Level..." /></SelectTrigger>
+                                <SelectContent>
+                                    {Object.values(LEVELS).map((l) => (
+                                        <SelectItem key={l} value={l}>{l}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        <div className="grid gap-2">
+                            <Label>Class</Label>
+                            <Select value={selectedClass} onValueChange={handleClassChange} disabled={!level}>
+                                <SelectTrigger><SelectValue placeholder="Select Class..." /></SelectTrigger>
+                                <SelectContent>
+                                    {classOptions.map((c) => (
+                                        <SelectItem key={c} value={c}>{c}</SelectItem>
+                                    ))}
+                                </SelectContent>
+                            </Select>
+                        </div>
+                        {level === LEVELS.ADVANCED && (
+                            <div className="grid gap-2">
+                                <Label>Series (Optional)</Label>
+                                <Select value={series} onValueChange={setSeries} disabled={seriesOptions.length === 0}>
+                                    <SelectTrigger><SelectValue placeholder="Select Series..." /></SelectTrigger>
+                                    <SelectContent>
+                                        {seriesOptions.map((s) => (
+                                            <SelectItem key={s} value={s}>{s}</SelectItem>
+                                        ))}
+                                    </SelectContent>
+                                </Select>
+                            </div>
+                        )}
+                    </div>
+                </CardContent>
+            </Card>
+
+            {selectedClass && (
+                <>
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-8 mt-8">
+                     <Card className="flex-1">
+                        <CardHeader>
+                            <CardTitle>Option 1: Register Manually</CardTitle>
+                            <CardDescription>Add students one by one. The class list will be re-sorted automatically.</CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-4">
+                            <div className="grid md:grid-cols-2 gap-4">
+                                <div className="grid gap-2">
+                                    <Label htmlFor="student-name">Student Full Name</Label>
+                                    <Input id="student-name" value={newStudent.name} onChange={e => setNewStudent(s => ({...s, name: e.target.value}))} disabled={isLocked} />
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="student-sex">Sex</Label>
+                                    <Select value={newStudent.sex} onValueChange={(v) => setNewStudent(s => ({...s, sex: v as 'M' | 'F'}))} disabled={isLocked}>
+                                        <SelectTrigger><SelectValue placeholder="Select Sex..." /></SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="M">Male</SelectItem>
+                                            <SelectItem value="F">Female</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                            </div>
+                            <div className="grid md:grid-cols-2 gap-4">
+                                <div className="grid gap-2">
+                                    <Label htmlFor="parent-name">Parent Name</Label>
+                                    <Input id="parent-name" value={newStudent.parentName} onChange={e => setNewStudent(s => ({...s, parentName: e.target.value}))} disabled={isLocked} />
+                                </div>
+                                <div className="grid gap-2">
+                                    <Label htmlFor="parent-phone">Parent Phone</Label>
+                                    <Input id="parent-phone" type="tel" value={newStudent.parentPhone} onChange={e => setNewStudent(s => ({...s, parentPhone: e.target.value}))} disabled={isLocked} />
+                                </div>
+                            </div>
+                             <div className="grid gap-2">
+                                <Label htmlFor="residence">Residence</Label>
+                                <Input id="residence" value={newStudent.residence} onChange={e => setNewStudent(s => ({...s, residence: e.target.value}))} disabled={isLocked} />
+                            </div>
+                        </CardContent>
+                        <CardFooter>
+                            <Button onClick={handleManualRegister} disabled={isLocked || isRegisteringManually}>
+                                {isRegisteringManually ? <Loader2 className="mr-2 animate-spin"/> : <UserPlus className="mr-2" />}
+                                Add Student
+                            </Button>
+                        </CardFooter>
+                    </Card>
+
+                    <Card className="flex-1">
+                        <CardHeader>
+                            <CardTitle>Option 2: Upload Excel File</CardTitle>
+                            <CardDescription>Register multiple students at once by uploading a file.</CardDescription>
+                        </CardHeader>
+                        <CardContent className="flex flex-wrap gap-4">
+                             <Button disabled={isLocked} onClick={handleDownloadTemplate}>
+                                 <Download className="mr-2" /> Download Template
+                             </Button>
+                             <Button variant="secondary" disabled={isLocked} onClick={handleUploadClick}>
+                                  <Upload className="mr-2" /> Upload File
+                             </Button>
+                        </CardContent>
+                        <CardFooter>
+                            <p className="text-xs text-muted-foreground">The template now includes columns for parent information. Re-uploading a file with existing students will update their details.</p>
+                        </CardFooter>
+                    </Card>
+                </div>
+
+                 <Card className="mt-8">
+                    <CardHeader>
+                        <CardTitle>Registration Status for {selectedClass}</CardTitle>
+                        <CardDescription>Once all students are registered, lock the class to make their IDs permanent.</CardDescription>
+                    </CardHeader>
+                    <CardContent>
+                        {isLoading ? (
+                             <div className="flex justify-center items-center h-24">
+                                <Loader2 className="h-8 w-8 animate-spin" />
+                            </div>
+                        ) : isLocked ? (
+                            <Badge variant="destructive" className="text-base p-3 flex items-center gap-2 w-fit">
+                                <Lock className="h-5 w-5" />
+                                Registration Locked. IDs are now permanent.
+                            </Badge>
+                        ) : (
+                            <Badge variant="secondary" className="text-base p-3 flex items-center gap-2 w-fit">
+                                <LockOpen className="h-5 w-5" />
+                                Registration Unlocked. IDs are dynamic.
+                            </Badge>
+                        )}
+                    </CardContent>
+                    {!isLocked && (
+                        <CardFooter>
+                             <AlertDialog>
+                                <AlertDialogTrigger asChild>
+                                    <Button variant="destructive" disabled={isLoading || (registeredStudents && registeredStudents.length === 0)}>
+                                        <Lock className="mr-2" /> Lock Registration
+                                    </Button>
+                                </AlertDialogTrigger>
+                                <AlertDialogContent>
+                                    <AlertDialogHeader>
+                                    <AlertDialogTitle>Are you absolutely sure?</AlertDialogTitle>
+                                    <AlertDialogDescription>
+                                        This will lock the student list for <span className="font-bold">{selectedClass}</span>. 
+                                        After locking, student IDs will be permanent and no further changes or additions will be possible through this interface.
+                                        This action cannot be undone.
+                                    </AlertDialogDescription>
+                                    </AlertDialogHeader>
+                                    <AlertDialogFooter>
+                                    <AlertDialogCancel>Cancel</AlertDialogCancel>
+                                    <AlertDialogAction
+                                        onClick={handleLockRegistration}
+                                        disabled={isLocking}
+                                        className="bg-destructive hover:bg-destructive/90"
+                                    >
+                                        {isLocking && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                                        Yes, Lock Registration
+                                    </AlertDialogAction>
+                                    </AlertDialogFooter>
+                                </AlertDialogContent>
+                            </AlertDialog>
+                        </CardFooter>
+                    )}
+                 </Card>
+
+                {uploadedStudents.length > 0 && !isLocked && (
+                    <div className='mt-8'>
+                        <Separator className="my-8" />
+                        <Card>
+                            <CardHeader>
+                                <CardTitle>Confirm Upload for {selectedClass}</CardTitle>
+                                <CardDescription>
+                                    Confirming will merge these students with the existing list, re-sort the entire class alphabetically, and re-generate all student IDs.
+                                </CardDescription>
+                            </CardHeader>
+                            <CardContent>
+                                <ScrollArea className="h-72">
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow>
+                                                {Object.keys(uploadedStudents[0]).map(key => <TableHead key={key}>{key}</TableHead>)}
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {uploadedStudents.map((student, index) => (
+                                                <TableRow key={index}>
+                                                    {Object.values(student).map((value: any, i) => <TableCell key={i}>{String(value ?? '')}</TableCell>)}
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                    </Table>
+                                </ScrollArea>
+                            </CardContent>
+                             <CardFooter>
+                                <Button onClick={handleConfirmRegistration} disabled={isSaving}>
+                                    {isSaving && <Loader2 className="mr-2 h-4 w-4 animate-spin"/>}
+                                    Confirm & Register {uploadedStudents.length} Students
+                                </Button>
+                             </CardFooter>
+                        </Card>
                     </div>
                 )}
-            </CardContent>
-          </Card>
-        </TabsContent>
-      </Tabs>
-      )}
-    </div>
-  );
+                
+                <div className="mt-8">
+                    <Card>
+                        <CardHeader>
+                             <CardTitle>Currently Registered Students in {selectedClass || 'Selected Class'}</CardTitle>
+                        </CardHeader>
+                        <CardContent>
+                            {areStudentsLoading ? (
+                                <div className="flex justify-center items-center h-48">
+                                    <Loader2 className="h-8 w-8 animate-spin" />
+                                </div>
+                            ) : (
+                                <ScrollArea className="h-96">
+                                    <Table>
+                                        <TableHeader>
+                                            <TableRow>
+                                                <TableHead>Student Access Code (ID)</TableHead>
+                                                <TableHead>Name</TableHead>
+                                                <TableHead>Parent Name</TableHead>
+                                                <TableHead>Parent Phone</TableHead>
+                                                {level === LEVELS.ADVANCED && <TableHead>Series</TableHead>}
+                                            </TableRow>
+                                        </TableHeader>
+                                        <TableBody>
+                                            {registeredStudents && [...registeredStudents].sort((a,b) => a.id.localeCompare(b.id)).map((student) => (
+                                                <TableRow key={student.id}>
+                                                    <TableCell className="font-mono">{student.id}</TableCell>
+                                                    <TableCell className="font-medium">{student.name}</TableCell>
+                                                    <TableCell>{student.parentName || '-'}</TableCell>
+                                                    <TableCell>{student.parentPhone || '-'}</TableCell>
+                                                    {level === LEVELS.ADVANCED && <TableCell>{student.series || '-'}</TableCell>}
+                                                </TableRow>
+                                            ))}
+                                        </TableBody>
+                                    </Table>
+                                </ScrollArea>
+                            )}
+                        </CardContent>
+                    </Card>
+                </div>
+                </>
+            )}
+        </div>
+    );
 }
