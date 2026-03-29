@@ -56,19 +56,6 @@ service cloud.firestore {
       // A developer can read/write any profile (necessary for school approval process).
       allow read, write: if (isSignedIn() && request.auth.uid == userId) || isDeveloper();
     }
-    
-    // Student Information (root collection)
-    match /students/{studentDocId} {
-      // This rule allows any authenticated user to query the students collection.
-      // CRITICAL: The actual security, ensuring an admin only sees their own school's students,
-      // is enforced by the `where("schoolAlias", "==", schoolAlias)` clause in the client-side query.
-      allow read: if isSignedIn();
-
-      // Write and delete operations remain strictly secure, checking the content of the document being written.
-      allow write: if isAdminForSchool(request.resource.data.schoolAlias);
-      allow delete: if isAdminForSchool(resource.data.schoolAlias);
-    }
-
 
     // --- Public & School-Specific Data ---
     match /schools/{schoolAlias} {
@@ -78,32 +65,39 @@ service cloud.firestore {
       allow update: if isAdminForSchool(schoolAlias) || isDeveloper();
       // Only developers can create new schools (via the approval process).
       allow create: if isDeveloper();
-    }
-    
-    // --- Granular School Subcollection Rules ---
-    
-    // Marks
-    match /schools/{schoolAlias}/academicYears/{academicYearId}/marks/{markId} {
-        // Admin has full control
+      
+      // --- Granular School Subcollection Rules ---
+      
+      // Student records are now nested under their school
+      match /students/{studentDocId} {
+        // Only the admin of this specific school can read or write student data.
+        // This is a simple and secure rule that solves the previous permission issues.
         allow read, write: if isAdminForSchool(schoolAlias);
-        // Teacher-specific rules can be added here
-    }
+      }
 
-    // Other School-Specific Settings
-    match /schools/{schoolAlias}/gradeBoundaries/{gradeBoundaryId} {
-      allow read, write: if isAdminForSchool(schoolAlias);
-    }
-    match /schools/{schoolAlias}/settings/settings {
-      allow read, write: if isAdminForSchool(schoolAlias);
-    }
-     match /schools/{schoolAlias}/examLocks/{examLockId} {
-      allow read, write: if isAdminForSchool(schoolAlias);
-    }
-     match /schools/{schoolAlias}/classRegistrationStatus/{classRegId} {
-      allow read, write: if isAdminForSchool(schoolAlias);
-    }
-    match /schools/{schoolAlias}/academicYears/{academicYearId}/teacherSubjectAssignments/{assignmentId} {
-       allow read, write: if isAdminForSchool(schoolAlias);
+      // Marks
+      match /academicYears/{academicYearId}/marks/{markId} {
+          // Admin has full control
+          allow read, write: if isAdminForSchool(schoolAlias);
+          // Teacher-specific rules can be added here
+      }
+
+      // Other School-Specific Settings
+      match /gradeBoundaries/{gradeBoundaryId} {
+        allow read, write: if isAdminForSchool(schoolAlias);
+      }
+      match /settings/settings {
+        allow read, write: if isAdminForSchool(schoolAlias);
+      }
+       match /examLocks/{examLockId} {
+        allow read, write: if isAdminForSchool(schoolAlias);
+      }
+       match /classRegistrationStatus/{classRegId} {
+        allow read, write: if isAdminForSchool(schoolAlias);
+      }
+      match /academicYears/{academicYearId}/teacherSubjectAssignments/{assignmentId} {
+         allow read, write: if isAdminForSchool(schoolAlias);
+      }
     }
     
 
@@ -115,3 +109,5 @@ service cloud.firestore {
     }
   }
 }
+
+    

@@ -56,9 +56,9 @@ export default function RegisterStudentsPage() {
     
     const studentsQuery = useMemoFirebase(() => {
         if (!firestore || !selectedClass || !schoolAlias) return null;
+        // CORRECTED PATH: Query the subcollection
         return query(
-          collection(firestore, "students"),
-          where("schoolAlias", "==", schoolAlias),
+          collection(firestore, "schools", schoolAlias, "students"),
           where("class", "==", selectedClass)
         );
     }, [firestore, selectedClass, schoolAlias]);
@@ -208,7 +208,8 @@ export default function RegisterStudentsPage() {
             const batch = writeBatch(firestore);
             
             studentsToAdd.forEach(student => {
-                const studentDocRef = doc(collection(firestore, 'students'));
+                // CORRECTED PATH: Use the subcollection path
+                const studentDocRef = doc(collection(firestore, 'schools', schoolAlias, 'students'));
                 const studentData: Omit<Student, 'id'> = {
                     name: student.name || 'Unknown',
                     sex: student.sex || 'M',
@@ -294,7 +295,8 @@ export default function RegisterStudentsPage() {
             studentsWithoutIds.forEach((student, index) => {
                 const studentNumber = index + 1;
                 const studentId = `${schoolAlias.toUpperCase()}${classAbbr}${String(studentNumber).padStart(2, '0')}`;
-                const studentDocRef = doc(firestore, 'students', student.id); // 'student.id' is the docId from useCollection
+                // CORRECTED PATH: Use the subcollection path
+                const studentDocRef = doc(firestore, 'schools', schoolAlias, 'students', student.id); // 'student.id' is the docId from useCollection
                 batch.update(studentDocRef, { studentId: studentId });
             });
 
@@ -614,3 +616,5 @@ export default function RegisterStudentsPage() {
         </div>
     );
 }
+
+    
