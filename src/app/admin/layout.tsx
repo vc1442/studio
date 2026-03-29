@@ -19,22 +19,55 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import { AdminProvider } from '@/context/AdminContext';
+import { useEffect } from 'react';
+import { useToast } from '@/hooks/use-toast';
 
 
 function AuthGuard({ children }: { children: React.ReactNode }) {
   const { user, isUserLoading } = useUser();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const firestore = useFirestore();
+  const { toast } = useToast();
   
   const schoolAlias = searchParams.get('school');
 
-  if (isUserLoading || !schoolAlias) {
-    return <div className="flex h-screen items-center justify-center">Initializing Admin Portal...</div>;
-  }
+  const adminRoleRef = useMemoFirebase(() => {
+    if (!user || !firestore) return null;
+    return doc(firestore, 'roles_admin', user.uid);
+  }, [user, firestore]);
 
-  if (!user) {
-    router.replace(`/school/${schoolAlias}/admin/login`);
-    return <div className="flex h-screen items-center justify-center">Redirecting to login...</div>;
+  const { data: adminRole, isLoading: isRoleLoading } = useDoc<{ schoolAlias: string }>(adminRoleRef);
+  
+  const isLoading = isUserLoading || isRoleLoading;
+
+  useEffect(() => {
+    if (isLoading) {
+      return; 
+    }
+
+    if (!user) {
+      if (schoolAlias) {
+        router.replace(`/school/${schoolAlias}/admin/login`);
+      } else {
+        router.replace('/');
+      }
+      return;
+    }
+
+    if (!adminRole || adminRole.schoolAlias !== schoolAlias) {
+      toast({
+        variant: "destructive",
+        title: "Authorization Failed",
+        description: "You are not authorized to access this school's admin portal.",
+      });
+      router.replace('/');
+      return;
+    }
+  }, [isLoading, user, adminRole, schoolAlias, router, toast]);
+
+  if (isLoading || !user || !adminRole || adminRole.schoolAlias !== schoolAlias) {
+    return <div className="flex h-screen items-center justify-center">Verifying administrator access...</div>;
   }
   
   return <>{children}</>;
