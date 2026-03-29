@@ -8,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Separator } from '@/components/ui/separator';
 import { Download, Upload, Loader2, Lock, LockOpen, UserPlus, ArrowLeft, Award } from 'lucide-react';
 import { LEVELS, ORDINARY_LEVEL_CLASSES, ADVANCED_LEVEL_CLASSES, ADVANCED_LEVEL_SERIES } from '@/lib/constants';
 import { useToast } from '@/hooks/use-toast';
@@ -59,8 +58,8 @@ export default function RegisterStudentsPage() {
         if (!firestore || !selectedClass || !schoolAlias) return null;
         return query(
           collection(firestore, "students"),
-          where("class", "==", selectedClass),
-          where("schoolAlias", "==", schoolAlias)
+          where("schoolAlias", "==", schoolAlias),
+          where("class", "==", selectedClass)
         );
     }, [firestore, selectedClass, schoolAlias]);
 
@@ -207,19 +206,10 @@ export default function RegisterStudentsPage() {
         
         try {
             const batch = writeBatch(firestore);
-            let currentIdNumber = registeredStudents?.length || 0;
-
-            const classAbbr = selectedClass
-                .replace('FORM FIVE', 'F5')
-                .replace('UPPER SIXTH', 'U6')
-                .replace(' ARTS', 'A')
-                .replace(' SCIENCE', 'SC')
-                .replace(/ /g, '');
-
+            
             studentsToAdd.forEach(student => {
                 const studentDocRef = doc(collection(firestore, 'students'));
-                const studentData: Student = {
-                    id: studentDocRef.id,
+                const studentData: Omit<Student, 'id'> = {
                     name: student.name || 'Unknown',
                     sex: student.sex || 'M',
                     class: selectedClass,
@@ -230,11 +220,6 @@ export default function RegisterStudentsPage() {
                 };
                 if (level === LEVELS.ADVANCED && series) {
                     studentData.series = series;
-                }
-
-                if (idsAssigned) {
-                    currentIdNumber++;
-                    studentData.studentId = `${schoolAlias.toUpperCase()}${classAbbr}${String(currentIdNumber).padStart(2, '0')}`;
                 }
 
                 batch.set(studentDocRef, studentData);
@@ -341,7 +326,7 @@ export default function RegisterStudentsPage() {
             await setDoc(registrationStatusRef, { 
                 id: registrationStatusRef.id,
                 schoolAlias: schoolAlias,
-                class: selectedClass,
+                classId: selectedClass, // Changed from 'class' to 'classId' to be consistent
                 isLocked: true 
             }, { merge: true });
             toast({ title: 'Class Registration Locked', description: `Student IDs for ${selectedClass} are now permanent.` });
@@ -356,21 +341,23 @@ export default function RegisterStudentsPage() {
 
     if (!school) {
         return (
-            <Card>
-                <CardHeader>
-                    <CardTitle>Student Registration Setup</CardTitle>
-                </CardHeader>
-                <CardContent className="flex items-center justify-center p-8">
-                    <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
-                    <p className="ml-4">Loading School Settings...</p>
-                </CardContent>
-            </Card>
+             <div className="space-y-6">
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Student Registration</CardTitle>
+                    </CardHeader>
+                    <CardContent className="flex items-center justify-center p-8">
+                        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+                        <p className="ml-4">Loading School Settings...</p>
+                    </CardContent>
+                </Card>
+            </div>
         );
     }
     
     return (
         <div className="space-y-8">
-            <div className="flex justify-between items-start">
+             <div className="flex justify-between items-start">
                 <div>
                     <h1 className="text-3xl font-bold">Register Students</h1>
                     <p className="text-muted-foreground">
@@ -616,6 +603,14 @@ export default function RegisterStudentsPage() {
                 </div>
                 </>
             )}
+            
+            <input
+                type="file"
+                ref={fileInputRef}
+                style={{ display: 'none' }}
+                onChange={handleFileChange}
+                accept=".xlsx, .xls, .csv"
+            />
         </div>
     );
 }

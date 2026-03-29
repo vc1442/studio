@@ -58,7 +58,7 @@ service cloud.firestore {
     }
     
     // Student Information (root collection)
-    match /students/{studentId} {
+    match /students/{studentDocId} {
       // This rule allows any authenticated user to query the students collection.
       // CRITICAL: The actual security, ensuring an admin only sees their own school's students,
       // is enforced by the `where("schoolAlias", "==", schoolAlias)` clause in the client-side query.
@@ -81,12 +81,6 @@ service cloud.firestore {
     }
     
     // --- Granular School Subcollection Rules ---
-    
-    // Class Information
-    match /schools/{schoolAlias}/academicYears/{academicYearId}/classes/{classId} {
-      // Admins can manage classes.
-      allow read, write: if isAdminForSchool(schoolAlias);
-    }
     
     // Marks
     match /schools/{schoolAlias}/academicYears/{academicYearId}/marks/{markId} {

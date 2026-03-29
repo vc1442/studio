@@ -358,60 +358,6 @@
         "description"
       ]
     },
-    "Class": {
-      "$schema": "http://json-schema.org/draft-07/schema#",
-      "title": "Class",
-      "type": "object",
-      "description": "Represents a specific class (e.g., Form Five Arts) within a school for a given academic year.",
-      "properties": {
-        "id": {
-          "type": "string",
-          "description": "Unique identifier for the class."
-        },
-        "schoolAlias": {
-          "type": "string",
-          "description": "Reference to the School entity's alias this class belongs to. (Relationship: School 1:N Class)"
-        },
-        "academicYearId": {
-          "type": "string",
-          "description": "Reference to the AcademicYear.id this class is part of. (Relationship: AcademicYear 1:N Class)"
-        },
-        "academicLevelId": {
-          "type": "string",
-          "description": "Reference to the AcademicLevel.id this class belongs to. (Relationship: AcademicLevel 1:N Class)"
-        },
-        "name": {
-          "type": "string",
-          "description": "The name of the class (e.g., 'FORM FIVE ARTS')."
-        },
-        "subjectSeriesId": {
-          "type": "string",
-          "description": "Optional reference to the SubjectSeries.id for A-Level classes. (Relationship: SubjectSeries 1:N Class)"
-        },
-        "isRegistrationLocked": {
-          "type": "boolean",
-          "description": "Indicates if student registration for this class is locked, preventing further changes to student IDs."
-        },
-        "createdAt": {
-          "type": "string",
-          "description": "Timestamp when the class was created.",
-          "format": "date-time"
-        },
-        "updatedAt": {
-          "type": "string",
-          "description": "Timestamp of the last update to the class details.",
-          "format": "date-time"
-        }
-      },
-      "required": [
-        "id",
-        "schoolAlias",
-        "academicYearId",
-        "academicLevelId",
-        "name",
-        "createdAt"
-      ]
-    },
     "Student": {
       "$schema": "http://json-schema.org/draft-07/schema#",
       "title": "Student",
@@ -1018,11 +964,11 @@
           "schema": {
             "$ref": "#/backend/entities/Student"
           },
-          "description": "Stores individual student records. Each document is identified by the auto-generated student ID and contains a schoolAlias for data isolation.",
+          "description": "Stores individual student records. Each document is identified by a unique Firestore ID, contains a schoolAlias for data isolation, and an optional, assignable studentId for human-readable access.",
           "params": [
             {
               "name": "studentId",
-              "description": "The unique, auto-generated student ID."
+              "description": "The unique Firestore document ID for the student."
             }
           ]
         }

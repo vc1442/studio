@@ -65,7 +65,7 @@ export type Student = {
 
 export type StudentWithMarks = {
   id: string; // Document ID
-  studentId: string;
+  studentId?: string;
   fullName: string;
   sex: 'M' | 'F';
   marks: {
