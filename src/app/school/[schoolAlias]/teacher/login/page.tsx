@@ -89,13 +89,7 @@ export default function TeacherLoginPage() {
             </Button>
           </form>
            <p className="mt-8 text-center text-sm text-slate-600">
-            Don&apos;t have an account?{' '}
-            <button
-              onClick={() => router.push(`/school/${schoolAlias}/teacher/register`)}
-              className="font-semibold text-brand-600 hover:underline"
-            >
-              Register here
-            </button>
+            Don&apos;t have an account? Please contact your school administrator.
           </p>
         </div>
       </motion.div>

@@ -1,49 +1,27 @@
 'use client';
 
-import { useState, useMemo, useEffect } from 'react';
-import { useForm } from 'react-hook-form';
-import { zodResolver } from '@hookform/resolvers/zod';
-import * as z from 'zod';
+import { useState, useRef, useMemo } from 'react';
+import * as XLSX from 'xlsx';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import {
-  Form,
-  FormControl,
-  FormField,
-  FormItem,
-  FormLabel,
-  FormMessage,
-} from '@/components/ui/form';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useToast } from '@/hooks/use-toast';
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
-import { Separator } from '@/components/ui/separator';
-import { AlertCircle, Loader2 } from 'lucide-react';
+import { Upload, Download, Loader2, AlertCircle, ShieldAlert } from 'lucide-react';
 import { useAdmin } from '@/context/AdminContext';
 import { useFirebase, useCollection, useMemoFirebase } from '@/firebase';
 import { createUserWithEmailAndPassword } from 'firebase/auth';
-import { collection, doc, query, where, writeBatch, serverTimestamp } from 'firebase/firestore';
-import type { UserProfile, TeacherSubjectAssignment, Subject } from '@/lib/types';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Checkbox } from '@/components/ui/checkbox';
-import { ScrollArea } from '@/components/ui/scroll-area';
+import { collection, doc, query, where, setDoc, serverTimestamp } from 'firebase/firestore';
+import type { UserProfile } from '@/lib/types';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { allALevelArtsSubjects, allALevelScienceSubjects, olevelClasses } from '@/lib/academic-structure';
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { Badge } from '@/components/ui/badge';
-import { olevelSubjects, alevelSubjects } from '@/lib/subjects';
 
-const formSchema = z.object({
-  fullName: z.string().min(2, { message: "Full name must be at least 2 characters." }),
-  email: z.string().email({ message: "Please enter a valid email address." }),
-  phoneNumber: z.string().min(9, { message: "Phone number seems too short." }),
-  password: z.string().min(6, { message: "Password must be at least 6 characters." }),
-  level: z.string({ required_error: "Please select an academic level." }),
-  classId: z.string({ required_error: "Please select a class." }),
-  subjects: z.array(z.string()).min(1, "Select at least one subject.").max(4, "You can select a maximum of 4 subjects."),
-});
+// New type for uploaded teacher data
+type UploadedTeacher = {
+  FullName: string;
+  Email: string;
+  PhoneNumber: string;
+};
 
-type FormData = z.infer<typeof formSchema>;
-
+// Component for listing existing teachers
 function TeacherList() {
     const { school } = useAdmin();
     const firestore = useFirebase().firestore;
@@ -54,52 +32,21 @@ function TeacherList() {
     }, [firestore, school]);
     const { data: teachers, isLoading: teachersLoading, error: teachersError } = useCollection<UserProfile>(teachersQuery);
     
-    const assignmentsQuery = useMemoFirebase(() => {
-        if (!firestore || !school) return null;
-        return query(collection(firestore, `schools/${school.id}/academicYears/2023-2024/teacherSubjectAssignments`));
-    }, [firestore, school]);
-    const { data: assignments, isLoading: assignmentsLoading, error: assignmentsError } = useCollection<TeacherSubjectAssignment>(assignmentsQuery);
-
-    const allSubjects = useMemo(() => [...olevelSubjects, ...alevelSubjects], []);
-
-    const teacherData = useMemo(() => {
-        if (!teachers || !assignments) return [];
-        return teachers.map(teacher => {
-            const teacherAssignments = assignments.filter(a => a.teacherId === teacher.id);
-            const assignedSubjectNames = teacherAssignments.map(a => {
-                return allSubjects.find(s => s.code === a.subjectId)?.name || 'Unknown Subject';
-            });
-            return {
-                ...teacher,
-                assignedSubjects: assignedSubjectNames,
-            };
-        });
-    }, [teachers, assignments, allSubjects]);
-
-    if (teachersLoading || assignmentsLoading) {
+    if (teachersLoading) {
         return <div className="flex items-center justify-center p-8"><Loader2 className="animate-spin" /></div>;
     }
     
-    if (teachersError || assignmentsError) {
+    if (teachersError) {
         return (
-            <Card>
-                <CardHeader>
-                    <CardTitle>Registered Teachers</CardTitle>
-                </CardHeader>
-                <CardContent>
-                    <Alert variant="destructive">
-                        <AlertCircle className="h-4 w-4" />
-                        <AlertTitle>Error Loading Teacher Data</AlertTitle>
-                        <AlertDescription>
-                            There was an issue fetching the teacher list. Please check your network connection and permissions.
-                            <p className="mt-2 text-xs font-mono">{(teachersError || assignmentsError)?.message}</p>
-                        </AlertDescription>
-                    </Alert>
-                </CardContent>
-            </Card>
+            <Alert variant="destructive">
+                <ShieldAlert className="h-4 w-4" />
+                <AlertTitle>Error Loading Teacher Data</AlertTitle>
+                <AlertDescription>
+                    Could not fetch the teacher list. Please check your network connection and permissions.
+                </AlertDescription>
+            </Alert>
         );
     }
-
 
     return (
         <Card>
@@ -114,22 +61,20 @@ function TeacherList() {
                             <TableHead>Full Name</TableHead>
                             <TableHead>Email</TableHead>
                             <TableHead>Phone</TableHead>
-                            <TableHead>Assigned Subjects</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
-                        {teacherData.map(teacher => (
+                        {teachers && teachers.length > 0 ? teachers.map(teacher => (
                             <TableRow key={teacher.id}>
                                 <TableCell className="font-medium">{teacher.fullName}</TableCell>
                                 <TableCell>{teacher.email}</TableCell>
                                 <TableCell>{teacher.phoneNumber}</TableCell>
-                                <TableCell>
-                                    <div className="flex flex-wrap gap-1">
-                                        {teacher.assignedSubjects.map(sub => <Badge key={sub} variant="secondary">{sub}</Badge>)}
-                                    </div>
-                                </TableCell>
                             </TableRow>
-                        ))}
+                        )) : (
+                            <TableRow>
+                                <TableCell colSpan={3} className="text-center text-muted-foreground">No teachers registered yet.</TableCell>
+                            </TableRow>
+                        )}
                     </TableBody>
                 </Table>
             </CardContent>
@@ -137,120 +82,112 @@ function TeacherList() {
     );
 }
 
+
 export default function ManageTeachersPage() {
   const { toast } = useToast();
-  const [isLoading, setIsLoading] = useState(false);
   const { school } = useAdmin();
   const { auth, firestore } = useFirebase();
+  const fileInputRef = useRef<HTMLInputElement>(null);
 
-  const [selectedLevel, setSelectedLevel] = useState<string>('');
-  const [selectedClassId, setSelectedClassId] = useState<string>('');
+  const [uploadedTeachers, setUploadedTeachers] = useState<UploadedTeacher[]>([]);
+  const [isSaving, setIsSaving] = useState(false);
   
-  const form = useForm<FormData>({
-    resolver: zodResolver(formSchema),
-    defaultValues: {
-      fullName: '',
-      email: '',
-      phoneNumber: '',
-      password: '',
-      subjects: [],
-    },
-  });
+  const handleDownloadTemplate = () => {
+    const ws = XLSX.utils.json_to_sheet([
+      { FullName: 'Jane Doe', Email: 'jane.doe@example.com', PhoneNumber: '671234567' }
+    ]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Teachers');
+    XLSX.writeFile(wb, 'teacher_registration_template.xlsx');
+  };
 
-  const { watch, setValue } = form;
-  const watchedPhoneNumber = watch('phoneNumber');
-  const watchedSubjects = watch('subjects');
+  const handleUploadClick = () => {
+    fileInputRef.current?.click();
+  };
 
-  useEffect(() => {
-      if (school && watchedPhoneNumber && watchedPhoneNumber.length >= 2 && watchedSubjects && watchedSubjects.length > 0) {
-          const aliasPart = school.id.substring(0, 3).toUpperCase();
-          const phonePart = watchedPhoneNumber.slice(-2);
-          const subjectCodePart = watchedSubjects[0];
-          const generatedPass = `${aliasPart}${phonePart}${subjectCodePart}`;
-          setValue('password', generatedPass);
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      try {
+        const data = e.target.result;
+        const workbook = XLSX.read(data, { type: 'array' });
+        const sheetName = workbook.SheetNames[0];
+        const worksheet = workbook.Sheets[sheetName];
+        const jsonData: UploadedTeacher[] = XLSX.utils.sheet_to_json(worksheet);
+
+        if (jsonData.length === 0) {
+          toast({ variant: "destructive", title: "Empty File", description: "The uploaded file contains no data." });
+          return;
+        }
+
+        const firstRow = jsonData[0];
+        if (!firstRow.FullName || !firstRow.Email || !firstRow.PhoneNumber) {
+             toast({ variant: "destructive", title: "Invalid Format", description: "File must contain 'FullName', 'Email', and 'PhoneNumber' columns." });
+             return;
+        }
+
+        setUploadedTeachers(jsonData);
+        toast({ title: "File Processed", description: `Found ${jsonData.length} teachers to register. Click 'Confirm' to save.` });
+      } catch (error) {
+        console.error("Error processing Excel file:", error);
+        toast({ variant: "destructive", title: "Upload Failed", description: "Could not process the Excel file." });
       }
-  }, [school, watchedPhoneNumber, watchedSubjects, setValue]);
+    };
+    reader.readAsArrayBuffer(file);
+    if (event.target) event.target.value = '';
+  };
+  
+  const handleConfirmRegistration = async () => {
+    if (uploadedTeachers.length === 0 || !school) return;
 
+    setIsSaving(true);
+    let createdCount = 0;
+    const errors: string[] = [];
 
-  const classOptions = useMemo(() => {
-    if (selectedLevel === 'O-Level') return olevelClasses;
-    if (selectedLevel === 'A-Level') return [{id: 'U6SCI', name: 'U6 Science'}, {id: 'U6ART', name: 'U6 Arts'}];
-    return [];
-  }, [selectedLevel]);
+    for (const teacher of uploadedTeachers) {
+      try {
+        const password = `${school.id.slice(0, 4).toLowerCase()}${String(teacher.PhoneNumber).slice(-4)}`;
 
-  const subjectOptions = useMemo((): Subject[] => {
-    if (!selectedClassId) return [];
-    const oLevelClass = olevelClasses.find(c => c.id === selectedClassId);
-    if (oLevelClass) return oLevelClass.subjects;
-    if (selectedClassId === 'U6SCI') return allALevelScienceSubjects;
-    if (selectedClassId === 'U6ART') return allALevelArtsSubjects;
-    return [];
-  }, [selectedClassId]);
-
-  const onSubmit = async (values: FormData) => {
-    setIsLoading(true);
-
-    if (!school) {
-        toast({ variant: 'destructive', title: 'Error', description: 'School context not found.' });
-        setIsLoading(false);
-        return;
-    }
-
-    try {
-        const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password);
+        const userCredential = await createUserWithEmailAndPassword(auth, teacher.Email, password);
         const user = userCredential.user;
 
-        const batch = writeBatch(firestore);
-
         const userProfileRef = doc(firestore, 'schools', school.id, 'users', user.uid);
-        batch.set(userProfileRef, {
+        await setDoc(userProfileRef, {
             id: user.uid,
-            fullName: values.fullName,
-            email: values.email,
-            phoneNumber: values.phoneNumber,
+            fullName: teacher.FullName,
+            email: teacher.Email,
+            phoneNumber: String(teacher.PhoneNumber),
             isTeacher: true,
             schoolAlias: school.id,
             createdAt: serverTimestamp(),
             updatedAt: serverTimestamp(),
         });
-        
-        const academicYearId = '2023-2024'; // Using a fixed academic year as per schema
-        values.subjects.forEach(subjectId => {
-            const assignmentRef = doc(collection(firestore, `schools/${school.id}/academicYears/${academicYearId}/teacherSubjectAssignments`));
-            batch.set(assignmentRef, {
-                id: assignmentRef.id,
-                teacherId: user.uid,
-                subjectId: subjectId,
-                schoolAlias: school.id,
-                academicYearId: academicYearId,
-                assignedAt: serverTimestamp(),
-            });
-        });
-        
-        await batch.commit();
+        createdCount++;
+      } catch (error: any) {
+        errors.push(`- ${teacher.Email}: ${error.code === 'auth/email-already-in-use' ? 'Email already exists.' : 'An error occurred.'}`);
+      }
+    }
+    
+    setIsSaving(false);
+    setUploadedTeachers([]);
 
+    if (createdCount > 0) {
         toast({
-            title: 'Teacher Account Created',
-            description: `An account for ${values.fullName} has been successfully created.`,
+            title: 'Registration Complete',
+            description: `${createdCount} out of ${uploadedTeachers.length} teachers were successfully registered.`,
         });
-        form.reset();
-        setSelectedLevel('');
-        setSelectedClassId('');
+    }
 
-    } catch (error: any) {
-        let description = 'Could not create account.';
-        if (error.code === 'auth/email-already-in-use') {
-            description = 'This email address is already in use by another account.';
-        } else {
-            description = error.message;
-        }
+    if (errors.length > 0) {
         toast({
             variant: 'destructive',
-            title: 'Creation Failed',
-            description,
+            title: 'Some Registrations Failed',
+            description: `Could not register ${errors.length} teachers. \n${errors.join('\n')}`,
+            duration: 9000,
         });
-    } finally {
-        setIsLoading(false);
     }
   };
 
@@ -258,101 +195,49 @@ export default function ManageTeachersPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold">Manage Teachers</h1>
-        <p className="text-muted-foreground">Create teacher accounts and assign their subjects.</p>
+        <p className="text-muted-foreground">Register new teachers by uploading an Excel file.</p>
       </div>
+
        <Alert variant="destructive">
             <AlertCircle className="h-4 w-4" />
             <AlertTitle>Important Notice</AlertTitle>
             <AlertDescription>
-                Only register teachers who are responsible for entering mock examination marks. This platform is not intended for general staff management.
+                Only register teachers who are responsible for entering mock examination marks.
             </AlertDescription>
         </Alert>
       
       <Card>
         <CardHeader>
-          <CardTitle>Create New Teacher Account</CardTitle>
+          <CardTitle>Register Teachers via Excel Upload</CardTitle>
           <CardDescription>
-            An initial password will be automatically generated based on the phone number and assigned subject.
+            Download the template, fill it out, and upload it to register multiple teachers at once.
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-                <div className="space-y-6">
-                    <FormField control={form.control} name="fullName" render={({ field }) => (
-                        <FormItem><FormLabel>Full Name</FormLabel><FormControl><Input placeholder="e.g., Jane Doe" {...field} /></FormControl><FormMessage /></FormItem>
-                    )} />
-                    <FormField control={form.control} name="email" render={({ field }) => (
-                        <FormItem><FormLabel>Email Address</FormLabel><FormControl><Input type="email" placeholder="teacher@example.com" {...field} /></FormControl><FormMessage /></FormItem>
-                    )} />
-                    <FormField control={form.control} name="phoneNumber" render={({ field }) => (
-                        <FormItem><FormLabel>Phone Number</FormLabel><FormControl><Input placeholder="+237 6XX XXX XXX" {...field} /></FormControl><FormMessage /></FormItem>
-                    )} />
-                     <FormField control={form.control} name="password" render={({ field }) => (
-                        <FormItem><FormLabel>Generated Password</FormLabel><FormControl><Input type="text" {...field} readOnly /></FormControl><FormMessage /></FormItem>
-                    )} />
-                </div>
-                <div className="space-y-6">
-                    <FormField control={form.control} name="level" render={({ field }) => (
-                        <FormItem>
-                            <FormLabel>1. Select Academic Level</FormLabel>
-                            <Select onValueChange={(value) => { field.onChange(value); setSelectedLevel(value); setValue('classId', ''); setValue('subjects', []); }} value={field.value}>
-                                <FormControl><SelectTrigger><SelectValue placeholder="Select a level..." /></SelectTrigger></FormControl>
-                                <SelectContent>
-                                    <SelectItem value="O-Level">O-Level</SelectItem>
-                                    <SelectItem value="A-Level">A-Level</SelectItem>
-                                </SelectContent>
-                            </Select>
-                            <FormMessage />
-                        </FormItem>
-                    )}/>
-                    <FormField control={form.control} name="classId" render={({ field }) => (
-                        <FormItem>
-                            <FormLabel>2. Select Class</FormLabel>
-                            <Select onValueChange={(value) => { field.onChange(value); setSelectedClassId(value); setValue('subjects', []); }} value={field.value} disabled={!selectedLevel}>
-                                <FormControl><SelectTrigger><SelectValue placeholder="Select a class..." /></SelectTrigger></FormControl>
-                                <SelectContent>
-                                    {classOptions.map(c => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-                                </SelectContent>
-                            </Select>
-                            <FormMessage />
-                        </FormItem>
-                    )}/>
-                    <FormField control={form.control} name="subjects" render={() => (
-                        <FormItem>
-                            <FormLabel>3. Select Subjects (Min 1, Max 4)</FormLabel>
-                            <ScrollArea className="h-48 w-full rounded-md border p-4">
-                                {subjectOptions.length > 0 ? subjectOptions.map(subject => (
-                                    <FormField key={subject.code} control={form.control} name="subjects" render={({ field }) => (
-                                        <FormItem className="flex flex-row items-center space-x-3 space-y-0 mb-2">
-                                            <FormControl>
-                                                <Checkbox
-                                                    checked={field.value?.includes(subject.code)}
-                                                    onCheckedChange={(checked) => {
-                                                        return checked
-                                                        ? field.onChange([...(field.value || []), subject.code])
-                                                        : field.onChange(field.value?.filter((value) => value !== subject.code));
-                                                    }}
-                                                />
-                                            </FormControl>
-                                            <FormLabel className="font-normal">{subject.name}</FormLabel>
-                                        </FormItem>
-                                    )}/>
-                                )) : <p className="text-sm text-muted-foreground">Please select a class first.</p>}
-                            </ScrollArea>
-                            <FormMessage />
-                        </FormItem>
-                    )}/>
-                </div>
-              </div>
-              <Separator className="mt-8" />
-              <Button type="submit" disabled={isLoading}>
-                {isLoading ? <><Loader2 className="mr-2 h-4 w-4 animate-spin"/> Creating Account...</> : 'Create Teacher Account'}
-              </Button>
-            </form>
-          </Form>
+        <CardContent className="flex flex-wrap items-center gap-4">
+          <Button onClick={handleDownloadTemplate}>
+            <Download className="mr-2 h-4 w-4" />
+            Download Template
+          </Button>
+          <Button variant="secondary" onClick={handleUploadClick}>
+            <Upload className="mr-2 h-4 w-4" />
+            Upload Excel File
+          </Button>
+          <input
+              type="file"
+              ref={fileInputRef}
+              style={{ display: 'none' }}
+              onChange={handleFileChange}
+              accept=".xlsx, .xls"
+          />
         </CardContent>
+        {uploadedTeachers.length > 0 && (
+            <CardFooter>
+                <Button onClick={handleConfirmRegistration} disabled={isSaving}>
+                    {isSaving ? <Loader2 className="mr-2 h-4 w-4 animate-spin"/> : null}
+                    Confirm & Register {uploadedTeachers.length} Teachers
+                </Button>
+            </CardFooter>
+        )}
       </Card>
       
       <div className="mt-12">
