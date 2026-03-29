@@ -6,6 +6,12 @@ import { Checkbox } from '@/components/ui/checkbox';
 import Image from 'next/image';
 import { Subject, StudentWithMarks, AcademicLevel } from '@/lib/types';
 
+// New types for props
+export type GradeBoundaries = {
+  olevel: Record<string, number>;
+  alevel: Record<string, number>;
+}
+
 type DataGridA3Props = {
   mode: 'broadsheet' | 'monitoring';
   students: StudentWithMarks[];
@@ -17,6 +23,7 @@ type DataGridA3Props = {
   academicLevel: AcademicLevel;
   onLockSubject?: (subjectCode: string, isLocked: boolean) => void;
   lockedSubjects?: Record<string, boolean>;
+  gradeBoundaries?: GradeBoundaries;
 };
 
 // --- GRADE & POINT LOGIC ---
@@ -26,7 +33,7 @@ const gradeToPoints = (grade: string, level: AcademicLevel) => {
       case 'A': return 1;
       case 'B': return 2;
       case 'C': return 3;
-      default: return 4; // D, E, F
+      default: return 4; // D, E, F, U
     }
   } else { // A-Level
     switch (grade) {
@@ -35,13 +42,21 @@ const gradeToPoints = (grade: string, level: AcademicLevel) => {
       case 'C': return 3;
       case 'D': return 2;
       case 'E': return 1;
-      default: return 0; // F
+      default: return 0; // F, O
     }
   }
 };
 
 const isGradePassing = (grade: string) => {
-  return grade !== 'F' && grade !== 'U';
+  return grade !== 'F' && grade !== 'U' && grade !== 'O';
+};
+
+const formatGradeKey = (boundaries: Record<string, number>) => {
+    if (!boundaries) return '';
+    return Object.entries(boundaries)
+        .sort(([, scoreA], [, scoreB]) => scoreB - scoreA) // Sort from highest score to lowest
+        .map(([grade, score]) => `${grade}: ≥${score}`)
+        .join(', ');
 };
 
 
@@ -55,7 +70,8 @@ export const DataGridA3: React.FC<DataGridA3Props> = ({
   examTitle,
   academicLevel,
   onLockSubject,
-  lockedSubjects
+  lockedSubjects,
+  gradeBoundaries
 }) => {
 
   const processedStudents = useMemo(() => {
@@ -66,7 +82,7 @@ export const DataGridA3: React.FC<DataGridA3Props> = ({
       let totalPoints = 0;
       let papersSat = 0;
       let papersPassed = 0;
-      const gradeCounts: Record<string, number> = { A: 0, B: 0, C: 0, D: 0, E: 0, F: 0 };
+      const gradeCounts: Record<string, number> = { A: 0, B: 0, C: 0, D: 0, E: 0, F: 0, U: 0, O: 0 };
       
       for (const subjectCode in student.marks) {
         const mark = student.marks[subjectCode];
@@ -140,6 +156,11 @@ export const DataGridA3: React.FC<DataGridA3Props> = ({
           .printable-area {
             width: 100%;
             height: 100%;
+            display: flex;
+            flex-direction: column;
+          }
+           .data-box {
+            flex-grow: 1;
           }
         }
       `}</style>
@@ -160,14 +181,12 @@ export const DataGridA3: React.FC<DataGridA3Props> = ({
         </div>
 
         {/* Data Box */}
-        <div className="border border-black overflow-x-auto">
+        <div className="data-box border border-black overflow-x-auto">
           <table className="w-full text-xs border-collapse">
             <thead className="bg-slate-100">
               <tr className="border-b-2 border-black">
-                {/* --- Static Headers --- */}
                 <th className="sticky left-0 bg-slate-100 p-2 border-r border-slate-300">S/N</th>
                 <th className="sticky left-8 bg-slate-100 p-2 border-r-2 border-black min-w-[200px] text-left">Full Name</th>
-                {/* --- Dynamic Subject Headers --- */}
                 {subjects.map(subject => (
                   <th key={subject.code} className="p-1 border-r border-slate-300 min-w-[70px]">
                     {mode === 'broadsheet' ? (
@@ -184,7 +203,6 @@ export const DataGridA3: React.FC<DataGridA3Props> = ({
                     )}
                   </th>
                 ))}
-                {/* --- Broadsheet Specific Summary Headers --- */}
                 {mode === 'broadsheet' && (
                   <>
                     <th className="p-2 border-l-2 border-black">Papers Sat</th>
@@ -200,7 +218,7 @@ export const DataGridA3: React.FC<DataGridA3Props> = ({
             <tbody>
               {processedStudents.map((student, index) => (
                 <tr key={student.id} className="border-b border-slate-200 even:bg-slate-50">
-                  <td className="sticky left-0 bg-inherit p-2 border-r border-slate-300 text-center font-medium">{index + 1}</td>
+                  <td className="sticky left-0 bg-inherit p-2 border-r border-slate-300 text-center font-medium">{'rank' in student ? student.rank : index + 1}</td>
                   <td className="sticky left-8 bg-inherit p-2 border-r-2 border-black font-semibold whitespace-nowrap">{student.fullName}</td>
                   {subjects.map(subject => (
                     <td key={subject.code} className={cn(
@@ -230,7 +248,7 @@ export const DataGridA3: React.FC<DataGridA3Props> = ({
                       )}
                     </td>
                   ))}
-                   {mode === 'broadsheet' && (
+                   {mode === 'broadsheet' && 'papersSat' in student && (
                   <>
                     <td className="p-2 border-l-2 border-black text-center font-bold">{student.papersSat}</td>
                     <td className="p-2 border-l border-slate-300 text-center font-bold">{student.papersPassed}</td>
@@ -260,6 +278,30 @@ export const DataGridA3: React.FC<DataGridA3Props> = ({
               </tfoot>
             )}
           </table>
+        </div>
+        
+        {/* GRADING KEY & SIGNATURES */}
+        <div className="mt-8 pt-4 border-t-2 border-dashed border-slate-300">
+          {gradeBoundaries && (
+            <div className="mb-8 p-2 border border-black text-xs font-mono">
+              <p className="font-bold text-center mb-2 underline">GRADING KEY</p>
+              {gradeBoundaries.olevel && (
+                <p><strong>Ordinary Level:</strong> {formatGradeKey(gradeBoundaries.olevel)}</p>
+              )}
+              {gradeBoundaries.alevel && (
+                 <p><strong>Advanced Level:</strong> {formatGradeKey(gradeBoundaries.alevel)}</p>
+              )}
+            </div>
+          )}
+
+          <div className="flex justify-between items-end text-sm">
+            <div className="text-center">
+              <p className="font-bold border-t-2 border-black pt-2 px-8">PRINCIPAL'S SIGNATURE</p>
+            </div>
+            <div className="text-center">
+              <p className="font-bold border-t-2 border-black pt-2 px-8">DEAN OF STUDIES' SIGNATURE</p>
+            </div>
+          </div>
         </div>
       </div>
     </div>

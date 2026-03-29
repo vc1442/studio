@@ -1,6 +1,6 @@
 'use client'
 
-import { DataGridA3 } from "@/components/ui/DataGridA3";
+import { DataGridA3, GradeBoundaries } from "@/components/ui/DataGridA3";
 import { alevelSubjects } from "@/lib/subjects";
 import { StudentWithMarks } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -45,6 +45,11 @@ const dummyStudents: StudentWithMarks[] = [
   },
 ];
 
+const dummyGradeBoundaries: GradeBoundaries = {
+    olevel: { 'A': 75, 'B': 65, 'C': 50, 'D': 45, 'E': 40, 'U': 0 },
+    alevel: { 'A': 70, 'B': 60, 'C': 50, 'D': 45, 'E': 40, 'O': 35 },
+};
+
 export default function ALevelBroadsheetPage() {
   const { school } = useAdmin();
 
@@ -78,6 +83,7 @@ export default function ALevelBroadsheetPage() {
         examTitle="A-Level Mock Examination 2024"
         schoolAddress={school.address}
         schoolLogo={school.logoUrl}
+        gradeBoundaries={dummyGradeBoundaries}
       />
     </div>
   );

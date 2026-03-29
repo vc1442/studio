@@ -1,6 +1,6 @@
 'use client'
 import { useState, useMemo } from "react";
-import { DataGridA3 } from "@/components/ui/DataGridA3";
+import { DataGridA3, GradeBoundaries } from "@/components/ui/DataGridA3";
 import { olevelSubjects, alevelSubjects } from "@/lib/subjects";
 import { StudentWithMarks, AcademicLevel, Subject } from "@/lib/types";
 import { Button } from "@/components/ui/button";
@@ -45,6 +45,11 @@ const teachers = {
   't4': { name: 'Ms. Mary Ann', phone: '675443322'},
   't5': { name: 'Mr. Paul Simon', phone: '688776655'},
   't6': { name: 'Ms. Alice Wonderland', phone: '688776655'},
+};
+
+const dummyGradeBoundaries: GradeBoundaries = {
+    olevel: { 'A': 75, 'B': 65, 'C': 50, 'D': 45, 'E': 40, 'U': 0 },
+    alevel: { 'A': 70, 'B': 60, 'C': 50, 'D': 45, 'E': 40, 'O': 35 },
 };
 
 
@@ -169,6 +174,7 @@ export default function MonitorMarksPage() {
         examTitle={`${level} ${mockType} Examination ${year}`}
         schoolAddress={school.address}
         schoolLogo={school.logoUrl}
+        gradeBoundaries={dummyGradeBoundaries}
       />
     </div>
   );
