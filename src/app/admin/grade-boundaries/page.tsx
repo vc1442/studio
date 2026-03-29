@@ -22,13 +22,13 @@ const gradeSchema = z.object({
 
 const formSchema = z.object({
   olevel: z.array(gradeSchema).length(6),
-  alevel: z.array(gradeSchema).length(6),
+  alevel: z.array(gradeSchema).length(7),
 });
 
 type FormValues = z.infer<typeof formSchema>;
 
 const OLEVEL_GRADES = ['A', 'B', 'C', 'D', 'E', 'U'];
-const ALEVEL_GRADES = ['A', 'B', 'C', 'D', 'E', 'O'];
+const ALEVEL_GRADES = ['A', 'B', 'C', 'D', 'E', 'O', 'F'];
 
 const defaultOLevelValues = OLEVEL_GRADES.map(grade => ({ grade, minScore: 0 }));
 const defaultALevelValues = ALEVEL_GRADES.map(grade => ({ grade, minScore: 0 }));
@@ -66,8 +66,8 @@ export default function GradeBoundariesPage() {
                 { grade: 'A', minScore: 75 },
                 { grade: 'B', minScore: 65 },
                 { grade: 'C', minScore: 50 },
-                { grade: 'D', minScore: 45 },
-                { grade: 'E', minScore: 40 },
+                { grade: 'D', minScore: 40 },
+                { grade: 'E', minScore: 30 },
                 { grade: 'U', minScore: 0 },
             ]);
         }
@@ -77,12 +77,13 @@ export default function GradeBoundariesPage() {
             form.setValue('alevel', ALEVEL_GRADES.map(g => ({ grade: g, minScore: data[g] || 0 })));
         } else {
             form.setValue('alevel', [
-                { grade: 'A', minScore: 70 },
-                { grade: 'B', minScore: 60 },
-                { grade: 'C', minScore: 50 },
-                { grade: 'D', minScore: 45 },
-                { grade: 'E', minScore: 40 },
+                { grade: 'A', minScore: 85 },
+                { grade: 'B', minScore: 75 },
+                { grade: 'C', minScore: 65 },
+                { grade: 'D', minScore: 55 },
+                { grade: 'E', minScore: 45 },
                 { grade: 'O', minScore: 35 },
+                { grade: 'F', minScore: 0 },
             ]);
         }
         

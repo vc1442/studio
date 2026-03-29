@@ -53,9 +53,27 @@ const isGradePassing = (grade: string) => {
 
 const formatGradeKey = (boundaries: Record<string, number>) => {
     if (!boundaries) return '';
-    return Object.entries(boundaries)
-        .sort(([, scoreA], [, scoreB]) => scoreB - scoreA) // Sort from highest score to lowest
-        .map(([grade, score]) => `${grade}: ≥${score}`)
+    const sortedBoundaries = Object.entries(boundaries)
+        .sort(([, scoreA], [, scoreB]) => scoreB - scoreA); // Sort from highest score to lowest
+
+    if (sortedBoundaries.length === 0) return '';
+    
+    return sortedBoundaries
+        .map(([grade, score], index) => {
+            // Last grade in the list
+            if (index === sortedBoundaries.length - 1) {
+                const gradeAbove = sortedBoundaries[index - 1];
+                if (gradeAbove) {
+                    const gradeAboveScore = gradeAbove[1];
+                    // If the lowest grade starts at 0, show a range.
+                    if (score === 0) {
+                         return `${grade}: ${score}-${gradeAboveScore - 1}`;
+                    }
+                }
+            }
+             // For all other grades
+            return `${grade}: ≥${score}`;
+        })
         .join(', ');
 };
 
