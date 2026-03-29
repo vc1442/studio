@@ -10,7 +10,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 // Using A-Level specific data
 const dummyStudents: StudentWithMarks[] = [
   {
-    id: 'GHSB-U6S1-01',
+    id: 'doc1',
+    studentId: 'GHSB-U6S1-01',
     fullName: 'Ngufor Peter',
     sex: 'M',
     marks: {
@@ -22,7 +23,8 @@ const dummyStudents: StudentWithMarks[] = [
     }
   },
   {
-    id: 'GHSB-U6A2-01',
+    id: 'doc2',
+    studentId: 'GHSB-U6A2-01',
     fullName: 'Fonguh Ashley',
     sex: 'F',
     marks: {
@@ -34,7 +36,8 @@ const dummyStudents: StudentWithMarks[] = [
     }
   },
   {
-    id: 'GHSB-U6S1-02',
+    id: 'doc3',
+    studentId: 'GHSB-U6S1-02',
     fullName: 'Zidane Zong',
     sex: 'M',
     marks: {

@@ -418,9 +418,9 @@
       "type": "object",
       "description": "Represents a student enrolled in a class within a school for a specific academic year.",
       "properties": {
-        "id": {
+        "studentId": {
           "type": "string",
-          "description": "The auto-generated student ID, e.g., GHSBF5A01."
+          "description": "The auto-generated student ID, e.g., GHSBF5A01. Optional until assigned."
         },
         "name": {
           "type": "string",
@@ -460,7 +460,6 @@
         }
       },
       "required": [
-        "id",
         "name",
         "sex",
         "class",
@@ -806,7 +805,8 @@
         "classId": { "type": "string" },
         "isLocked": { "type": "boolean" },
         "lockedByAdminId": { "type": "string" },
-        "lockedAt": { "type": "string", "format": "date-time" }
+        "lockedAt": { "type": "string", "format": "date-time" },
+        "idsAssigned": { "type": "boolean" }
       },
       "required": ["id", "schoolAlias", "academicYearId", "classId", "isLocked", "lockedByAdminId", "lockedAt"]
     }

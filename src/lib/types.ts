@@ -50,7 +50,8 @@ export type Mark = {
 };
 
 export type Student = {
-    id: string; // The auto-generated student ID e.g. GHSB-F5A-01
+    id: string; // Firestore document ID
+    studentId?: string; // The human-readable ID, e.g. GHSB-F5A-01. Optional.
     name: string;
     sex: 'M' | 'F';
     class: string; // e.g., 'FORM FIVE ARTS'
@@ -63,7 +64,8 @@ export type Student = {
 
 
 export type StudentWithMarks = {
-  id: string;
+  id: string; // Document ID
+  studentId: string;
   fullName: string;
   sex: 'M' | 'F';
   marks: {
@@ -80,4 +82,4 @@ export type StudentWithMarks = {
   pass?: boolean;
 };
 
-export type AcademicLevel = 'O-Level' | 'A-Level';
+export type AcademicLevel =

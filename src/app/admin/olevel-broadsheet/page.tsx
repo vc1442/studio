@@ -10,7 +10,8 @@ import { Skeleton } from "@/components/ui/skeleton";
 // Extended dummy data for a more realistic broadsheet
 const dummyStudents: StudentWithMarks[] = [
   {
-    id: 'GHSB-F5A-01',
+    id: 'doc1',
+    studentId: 'GHSB-F5A-01',
     fullName: 'Abanda Herman',
     sex: 'M',
     marks: {
@@ -21,7 +22,8 @@ const dummyStudents: StudentWithMarks[] = [
     }
   },
   {
-    id: 'GHSB-F5A-02',
+    id: 'doc2',
+    studentId: 'GHSB-F5A-02',
     fullName: 'Bongwong Faith',
     sex: 'F',
     marks: {
@@ -31,7 +33,8 @@ const dummyStudents: StudentWithMarks[] = [
     }
   },
   {
-    id: 'GHSB-F5A-03',
+    id: 'doc3',
+    studentId: 'GHSB-F5A-03',
     fullName: 'Chenwi Gilbert',
     sex: 'M',
     marks: {
@@ -41,7 +44,8 @@ const dummyStudents: StudentWithMarks[] = [
     }
   },
     {
-    id: 'GHSB-F5A-04',
+    id: 'doc4',
+    studentId: 'GHSB-F5A-04',
     fullName: 'Djomo Erika',
     sex: 'F',
     marks: {

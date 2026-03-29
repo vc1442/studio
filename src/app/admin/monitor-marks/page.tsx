@@ -13,7 +13,8 @@ import { ArrowLeft } from "lucide-react";
 
 const dummyStudents: StudentWithMarks[] = [
   {
-    id: 'GHSB-F5S-01',
+    id: 'doc1',
+    studentId: 'GHSB-F5S-01',
     fullName: 'Abanda Herman',
     sex: 'M',
     marks: {
@@ -25,7 +26,8 @@ const dummyStudents: StudentWithMarks[] = [
     }
   },
   {
-    id: 'GHSB-F5S-02',
+    id: 'doc2',
+    studentId: 'GHSB-F5S-02',
     fullName: 'Bongwong Faith',
     sex: 'F',
     marks: {
