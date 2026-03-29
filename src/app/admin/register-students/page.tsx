@@ -30,6 +30,7 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { useAdmin } from '@/context/AdminContext';
+import { Skeleton } from '@/components/ui/skeleton';
 
 type NewStudentData = Partial<Omit<Student, 'studentId'>>;
 
@@ -68,7 +69,7 @@ export default function RegisterStudentsPage() {
     const registrationStatusRef = useMemoFirebase(() => {
         if (!firestore || !selectedClass || !schoolAlias) return null;
         const statusId = `${schoolAlias}_${selectedClass.replace(/ /g, '_')}`;
-        return doc(firestore, 'classRegistrationStatus', statusId);
+        return doc(firestore, 'schools', schoolAlias, 'classRegistrationStatus', statusId);
     }, [firestore, selectedClass, schoolAlias]);
 
     const { data: registrationStatus, isLoading: isStatusLoading } = useDoc<{ isLocked: boolean, idsAssigned?: boolean }>(registrationStatusRef);
