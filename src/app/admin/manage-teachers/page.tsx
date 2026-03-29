@@ -52,14 +52,13 @@ function TeacherList() {
         if (!firestore || !school) return null;
         return query(collection(firestore, 'schools', school.id, 'users'), where('isTeacher', '==', true));
     }, [firestore, school]);
-    const { data: teachers, isLoading: teachersLoading } = useCollection<UserProfile>(teachersQuery);
+    const { data: teachers, isLoading: teachersLoading, error: teachersError } = useCollection<UserProfile>(teachersQuery);
     
-    // We assume a single active academic year for now
     const assignmentsQuery = useMemoFirebase(() => {
         if (!firestore || !school) return null;
         return query(collection(firestore, `schools/${school.id}/academicYears/2023-2024/teacherSubjectAssignments`));
     }, [firestore, school]);
-    const { data: assignments, isLoading: assignmentsLoading } = useCollection<TeacherSubjectAssignment>(assignmentsQuery);
+    const { data: assignments, isLoading: assignmentsLoading, error: assignmentsError } = useCollection<TeacherSubjectAssignment>(assignmentsQuery);
 
     const allSubjects = useMemo(() => [...olevelSubjects, ...alevelSubjects], []);
 
@@ -80,6 +79,27 @@ function TeacherList() {
     if (teachersLoading || assignmentsLoading) {
         return <div className="flex items-center justify-center p-8"><Loader2 className="animate-spin" /></div>;
     }
+    
+    if (teachersError || assignmentsError) {
+        return (
+            <Card>
+                <CardHeader>
+                    <CardTitle>Registered Teachers</CardTitle>
+                </CardHeader>
+                <CardContent>
+                    <Alert variant="destructive">
+                        <AlertCircle className="h-4 w-4" />
+                        <AlertTitle>Error Loading Teacher Data</AlertTitle>
+                        <AlertDescription>
+                            There was an issue fetching the teacher list. Please check your network connection and permissions.
+                            <p className="mt-2 text-xs font-mono">{(teachersError || assignmentsError)?.message}</p>
+                        </AlertDescription>
+                    </Alert>
+                </CardContent>
+            </Card>
+        );
+    }
+
 
     return (
         <Card>
@@ -341,5 +361,3 @@ export default function ManageTeachersPage() {
     </div>
   );
 }
-
-    

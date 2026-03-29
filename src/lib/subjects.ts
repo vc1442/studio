@@ -45,9 +45,10 @@ export const alevelSubjects: Subject[] = [
   { code: '0796', name: 'INFO AND COMM. TECH', abbr: 'ICT' },
 ];
 
-// User-defined order
+// User-defined order with corrected abbreviations
 const olevelOrder = ['ENGL', 'MATH', 'FRE', 'ECO', 'GEO', 'C.SC', 'CHEM', 'PHY', 'HIST', 'LIT', 'BIO', 'COMM', 'CZE', 'A.MATH'];
 const alevelOrder = ['CHEM', 'BIO', 'HIST', 'ECO', 'GEO', 'PMS', 'PMM', 'ICT', 'GGY', 'ENGL', 'LIT', 'PHILO', 'REL.S', 'F.MATH', 'F.S.N'];
+
 
 // Helper function to sort subjects based on a given order, keeping unsorted ones at the end
 const sortSubjects = (subjects: Subject[], order: string[]): Subject[] => {
