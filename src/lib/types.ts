@@ -34,6 +34,16 @@ export type UserProfile = {
     updatedAt: Timestamp;
 };
 
+export type TeacherSubjectAssignment = {
+  id: string;
+  teacherId: string;
+  subjectId: string;
+  schoolAlias: string;
+  academicYearId: string;
+  assignedAt: Timestamp;
+};
+
+
 // For Broadsheet and Monitoring
 export type Subject = {
   code: string;
