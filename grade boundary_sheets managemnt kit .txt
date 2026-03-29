@@ -1,0 +1,1143 @@
+================================================================================
+BLINGSMOCK DIGITAL KIT: Grade Boundaries & Sheet Management v1.0
+================================================================================
+
+This file contains the core logic, UI components, and data structures for 
+handling grade boundaries, broadsheets, and marks monitoring within the BlingsMock
+Digital admin portal.
+
+---
+!! IMPORTANT INSTRUCTION !!
+The subject ordering defined in the `subjects.ts` content below is critical for 
+the correct layout and consistency of all broadsheets and monitoring sheets. 
+This order MUST BE RESPECTED and should only be modified with extreme care,
+as it directly impacts the final printed A3 output. The entire sheet generation
+process depends on this predefined order.
+---
+
+---
+CONTENTS
+---
+1.  Core Sheet Layout & Logic (`DataGridA3.tsx`)
+2.  Grade Boundary Management Page (`grade-boundaries/page.tsx`)
+3.  O-Level Broadsheet Page (`olevel-broadsheet/page.tsx`)
+4.  A-Level Broadsheet Page (`alevel-broadsheet/page.tsx`)
+5.  Marks Monitoring Page (`monitor-marks/page.tsx`)
+6.  Subject Definitions & Ordering (`subjects.ts`)
+7.  Core Data Types (`types.ts`)
+
+
+================================================================================
+1. CORE SHEET LAYOUT & LOGIC
+   (from: src/components/ui/DataGridA3.tsx)
+================================================================================
+'use client';
+
+import React, { useMemo } from 'react';
+import { cn } from '@/lib/utils';
+import { Checkbox } from '@/components/ui/checkbox';
+import Image from 'next/image';
+import { Subject, StudentWithMarks, AcademicLevel } from '@/lib/types';
+
+// New types for props
+export type GradeBoundaries = {
+  olevel: Record<string, number>;
+  alevel: Record<string, number>;
+}
+
+type DataGridA3Props = {
+  mode: 'broadsheet' | 'monitoring';
+  students: StudentWithMarks[];
+  subjects: Subject[];
+  schoolName: string;
+  schoolAddress: string;
+  schoolLogo: string;
+  examTitle: string;
+  academicLevel: AcademicLevel;
+  onLockSubject?: (subjectCode: string, isLocked: boolean) => void;
+  lockedSubjects?: Record<string, boolean>;
+  gradeBoundaries?: GradeBoundaries;
+};
+
+// --- GRADE & POINT LOGIC ---
+const gradeToPoints = (grade: string, level: AcademicLevel) => {
+  if (level === 'O-Level') {
+    switch (grade) {
+      case 'A': return 1;
+      case 'B': return 2;
+      case 'C': return 3;
+      default: return 4; // D, E, F, U
+    }
+  } else { // A-Level
+    switch (grade) {
+      case 'A': return 5;
+      case 'B': return 4;
+      case 'C': return 3;
+      case 'D': return 2;
+      case 'E': return 1;
+      default: return 0; // F, O
+    }
+  }
+};
+
+const isGradePassing = (grade: string) => {
+  return grade !== 'F' && grade !== 'U' && grade !== 'O';
+};
+
+const formatGradeKey = (boundaries: Record<string, number>) => {
+    if (!boundaries) return '';
+    const sortedBoundaries = Object.entries(boundaries)
+        .sort(([, scoreA], [, scoreB]) => scoreB - scoreA); // Sort from highest score to lowest
+
+    if (sortedBoundaries.length === 0) return '';
+    
+    return sortedBoundaries
+        .map(([grade, score], index) => {
+            // Last grade in the list
+            if (index === sortedBoundaries.length - 1) {
+                const gradeAbove = sortedBoundaries[index - 1];
+                if (gradeAbove) {
+                    const gradeAboveScore = gradeAbove[1];
+                    // If the lowest grade starts at 0, show a range.
+                    if (score === 0) {
+                         return `${grade}: ${score}-${gradeAboveScore - 1}`;
+                    }
+                }
+            }
+             // For all other grades
+            return `${grade}: ≥${score}`;
+        })
+        .join(', ');
+};
+
+
+export const DataGridA3: React.FC<DataGridA3Props> = ({
+  mode,
+  students,
+  subjects,
+  schoolName,
+  schoolAddress,
+  schoolLogo,
+  examTitle,
+  academicLevel,
+  onLockSubject,
+  lockedSubjects,
+  gradeBoundaries
+}) => {
+
+  const processedStudents = useMemo(() => {
+    if (mode !== 'broadsheet') return students;
+
+    const studentsWithCalcs = students.map(student => {
+      let totalScore = 0;
+      let totalPoints = 0;
+      let papersSat = 0;
+      let papersPassed = 0;
+      const gradeCounts: Record<string, number> = { A: 0, B: 0, C: 0, D: 0, E: 0, F: 0, U: 0, O: 0 };
+      
+      for (const subjectCode in student.marks) {
+        const mark = student.marks[subjectCode];
+        if (mark && mark.grade) {
+          papersSat++;
+          totalScore += mark.score;
+          totalPoints += gradeToPoints(mark.grade, academicLevel);
+          if (gradeCounts[mark.grade] !== undefined) {
+            gradeCounts[mark.grade]++;
+          }
+          if (isGradePassing(mark.grade)) {
+            papersPassed++;
+          }
+        }
+      }
+
+      let status: 'PASS' | 'FAIL' = 'FAIL';
+      if (academicLevel === 'O-Level') {
+        if (papersPassed >= 4) status = 'PASS';
+      } else { // A-Level
+        if (papersPassed >= 2) status = 'PASS';
+      }
+      
+      return {
+        ...student,
+        totalScore,
+        averageScore: papersSat > 0 ? totalScore / papersSat : 0,
+        papersSat,
+        papersPassed,
+        totalPoints,
+        gradeCounts,
+        status,
+      };
+    });
+
+    // --- MERIT-BASED RANKING LOGIC ---
+    studentsWithCalcs.sort((a, b) => {
+      // 1. Primary sort by Pass/Fail Status
+      if (a.status === 'PASS' && b.status === 'FAIL') return -1;
+      if (a.status === 'FAIL' && b.status === 'PASS') return 1;
+
+      // 2. Secondary sort by Total Points (different for O-Level vs A-Level)
+      if (academicLevel === 'O-Level') {
+        if (a.totalPoints !== b.totalPoints) return a.totalPoints - b.totalPoints; // Lower points are better
+      } else {
+        if (a.totalPoints !== b.totalPoints) return b.totalPoints - a.totalPoints; // Higher points are better
+      }
+      
+      // 3. Tie-breaker by number of 'A's, then 'B's, etc.
+      if (b.gradeCounts.A !== a.gradeCounts.A) return b.gradeCounts.A - a.gradeCounts.A;
+      if (b.gradeCounts.B !== a.gradeCounts.B) return b.gradeCounts.B - a.gradeCounts.B;
+      if (b.gradeCounts.C !== a.gradeCounts.C) return b.gradeCounts.C - a.gradeCounts.C;
+      
+      // Final tie-breaker
+      return a.fullName.localeCompare(b.fullName);
+    });
+
+    return studentsWithCalcs.map((s, index) => ({ ...s, rank: index + 1 }));
+
+  }, [students, mode, academicLevel]);
+
+
+  return (
+    <div className="bg-white p-4 print:p-0">
+      <style jsx>{`
+        @media print {
+          @page {
+            size: A3 landscape;
+            margin: 1cm;
+          }
+          .printable-area {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+          }
+           .data-box {
+            flex-grow: 1;
+          }
+        }
+      `}</style>
+      <div className="printable-area">
+        {/* Header Box */}
+        <div className="mb-4 border border-black p-4 flex items-center justify-between">
+          <div className="flex items-center gap-4">
+            {schoolLogo && <Image src={schoolLogo} alt="School Logo" width={80} height={80} className="object-contain" />}
+            <div>
+              <h1 className="text-3xl font-bold uppercase">{schoolName}</h1>
+              <p className="text-sm">{schoolAddress}</p>
+            </div>
+          </div>
+          <div className="text-right">
+            <h2 className="text-2xl font-semibold">{examTitle}</h2>
+            <p className="text-sm">Date: {new Date().toLocaleDateString()}</p>
+          </div>
+        </div>
+
+        {/* Data Box */}
+        <div className="data-box border border-black overflow-x-auto">
+          <table className="w-full text-xs border-collapse">
+            <thead className="bg-slate-100">
+              <tr className="border-b-2 border-black">
+                <th className="sticky left-0 bg-slate-100 p-2 border-r border-slate-300">S/N</th>
+                <th className="sticky left-8 bg-slate-100 p-2 border-r-2 border-black min-w-[200px] text-left">Full Name</th>
+                {subjects.map(subject => (
+                  <th key={subject.code} className="p-1 border-r border-slate-300 min-w-[70px]">
+                    {mode === 'broadsheet' ? (
+                      <div className="font-bold">{subject.abbr}</div>
+                    ) : (
+                      <div className="text-center font-semibold">
+                        <div>{subject.abbr}</div>
+                        <div className="text-[10px] text-slate-500">{subject.teacher?.name}</div>
+                        <div className="font-mono text-[9px] text-blue-600">{subject.teacher?.phone}</div>
+                        <div className="text-[9px] font-bold text-green-700">
+                          {students.some(s => s.marks[subject.code]?.submittedAt) ? new Date(students.find(s => s.marks[subject.code]?.submittedAt)!.marks[subject.code]!.submittedAt!).toLocaleDateString() : <span className="text-orange-500">PENDING</span>}
+                        </div>
+                      </div>
+                    )}
+                  </th>
+                ))}
+                {mode === 'broadsheet' && (
+                  <>
+                    <th className="p-2 border-l-2 border-black">Papers Sat</th>
+                    <th className="p-2 border-l border-slate-300">Papers Passed</th>
+                    <th className="p-2 border-l border-slate-300">Total Points</th>
+                    <th className="p-2 border-l border-slate-300 font-bold text-amber-500">A's</th>
+                    <th className="p-2 border-l border-slate-300 font-bold text-slate-600">B's</th>
+                    <th className="p-2 border-l border-slate-300">Status</th>
+                  </>
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {processedStudents.map((student, index) => (
+                <tr key={student.studentId || student.id} className="border-b border-slate-200 even:bg-slate-50">
+                  <td className="sticky left-0 bg-inherit p-2 border-r border-slate-300 text-center font-medium">{'rank' in student ? student.rank : index + 1}</td>
+                  <td className="sticky left-8 bg-inherit p-2 border-r-2 border-black font-semibold whitespace-nowrap">{student.fullName}</td>
+                  {subjects.map(subject => (
+                    <td key={subject.code} className={cn(
+                      "p-2 border-r border-slate-300 text-center",
+                       student.marks[subject.code]?.grade === 'A' && mode === 'broadsheet' && 'grade-cell-a'
+                    )}>
+                      {student.marks[subject.code] ? (
+                        mode === 'broadsheet' ? (
+                           <span className="font-medium">
+                            {student.marks[subject.code].score}
+                            {student.marks[subject.code].grade === 'A' ? (
+                                <span className='grade-circle ml-1'>{student.marks[subject.code].grade}</span>
+                            ) : (
+                                <span className='font-bold ml-1'>({student.marks[subject.code].grade})</span>
+                            )}
+                          </span>
+                        ) : (
+                          <span className={cn(
+                            "font-bold",
+                             student.marks[subject.code].submittedAt ? 'text-green-600' : 'text-orange-500'
+                          )}>
+                            {student.marks[subject.code].score}
+                          </span>
+                        )
+                      ) : (
+                        <span className="text-slate-300">-</span>
+                      )}
+                    </td>
+                  ))}
+                   {mode === 'broadsheet' && 'papersSat' in student && (
+                  <>
+                    <td className="p-2 border-l-2 border-black text-center font-bold">{student.papersSat}</td>
+                    <td className="p-2 border-l border-slate-300 text-center font-bold">{student.papersPassed}</td>
+                    <td className="p-2 border-l border-slate-300 text-center font-bold">{student.totalPoints}</td>
+                    <td className="p-2 border-l border-slate-300 text-center font-bold text-amber-600">{student.gradeCounts?.A || 0}</td>
+                    <td className="p-2 border-l border-slate-300 text-center font-bold text-slate-700">{student.gradeCounts?.B || 0}</td>
+                    <td className={cn("p-2 border-l border-slate-300 text-center font-black", student.status === 'PASS' ? 'text-green-600' : 'text-red-600')}>{student.status}</td>
+                  </>
+                )}
+                </tr>
+              ))}
+            </tbody>
+            {mode === 'monitoring' && onLockSubject && (
+              <tfoot className="bg-slate-200">
+                <tr className="border-t-2 border-black">
+                  <td colSpan={2} className="p-2 font-bold text-right">Admin Verification (Lock):</td>
+                  {subjects.map(subject => (
+                    <td key={subject.code} className="p-2 text-center border-r border-slate-300">
+                      <Checkbox 
+                        checked={lockedSubjects?.[subject.code] || false}
+                        onCheckedChange={(checked) => onLockSubject(subject.code, !!checked)}
+                        aria-label={`Lock ${subject.name}`}
+                      />
+                    </td>
+                  ))}
+                </tr>
+              </tfoot>
+            )}
+          </table>
+        </div>
+        
+        {/* GRADING KEY & SIGNATURES */}
+        <div className="mt-8 pt-4 border-t-2 border-dashed border-slate-300">
+          {gradeBoundaries && (
+            <div className="mb-8 p-2 border border-black text-xs font-mono">
+              <p className="font-bold text-center mb-2 underline">GRADING KEY</p>
+              {gradeBoundaries.olevel && (
+                <p><strong>Ordinary Level:</strong> {formatGradeKey(gradeBoundaries.olevel)}</p>
+              )}
+              {gradeBoundaries.alevel && (
+                 <p><strong>Advanced Level:</strong> {formatGradeKey(gradeBoundaries.alevel)}</p>
+              )}
+            </div>
+          )}
+
+          <div className="flex justify-between items-end text-sm">
+            <div className="text-center">
+              <p className="font-bold border-t-2 border-black pt-2 px-8">PRINCIPAL'S SIGNATURE</p>
+            </div>
+            <div className="text-center">
+              <p className="font-bold border-t-2 border-black pt-2 px-8">DEAN OF STUDIES' SIGNATURE</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+
+
+================================================================================
+2. GRADE BOUNDARY MANAGEMENT PAGE
+   (from: src/app/admin/grade-boundaries/page.tsx)
+================================================================================
+'use client';
+
+import { useState, useEffect } from 'react';
+import { useForm } from 'react-hook-form';
+import { zodResolver } from '@hookform/resolvers/zod';
+import * as z from 'zod';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card';
+import { useToast } from '@/hooks/use-toast';
+import { useAdmin } from '@/context/AdminContext';
+import { useFirestore, useMemoFirebase } from '@/firebase';
+import { doc, setDoc, getDoc } from 'firebase/firestore';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Loader2 } from 'lucide-react';
+
+const gradeSchema = z.object({
+    grade: z.string(),
+    minScore: z.coerce.number().min(0).max(100),
+});
+
+const formSchema = z.object({
+  olevel: z.array(gradeSchema).length(6),
+  alevel: z.array(gradeSchema).length(7),
+});
+
+type FormValues = z.infer<typeof formSchema>;
+
+const OLEVEL_GRADES = ['A', 'B', 'C', 'D', 'E', 'U'];
+const ALEVEL_GRADES = ['A', 'B', 'C', 'D', 'E', 'O', 'F'];
+
+const defaultOLevelValues = OLEVEL_GRADES.map(grade => ({ grade, minScore: 0 }));
+const defaultALevelValues = ALEVEL_GRADES.map(grade => ({ grade, minScore: 0 }));
+
+export default function GradeBoundariesPage() {
+  const { toast } = useToast();
+  const { school } = useAdmin();
+  const firestore = useFirestore();
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  
+  const form = useForm<FormValues>({
+    resolver: zodResolver(formSchema),
+    defaultValues: {
+      olevel: defaultOLevelValues,
+      alevel: defaultALevelValues,
+    },
+  });
+
+  const olevelRef = useMemoFirebase(() => school ? doc(firestore, 'schools', school.id, 'gradeBoundaries', 'O-Level') : null, [firestore, school]);
+  const alevelRef = useMemoFirebase(() => school ? doc(firestore, 'schools', school.id, 'gradeBoundaries', 'A-Level') : null, [firestore, school]);
+  
+  useEffect(() => {
+    const fetchData = async () => {
+      if (!olevelRef || !alevelRef) return;
+      
+      try {
+        const [olevelSnap, alevelSnap] = await Promise.all([getDoc(olevelRef), getDoc(alevelRef)]);
+        
+        if (olevelSnap.exists()) {
+            const data = olevelSnap.data().gradeRanges;
+            form.setValue('olevel', OLEVEL_GRADES.map(g => ({ grade: g, minScore: data[g] || 0 })));
+        } else {
+             form.setValue('olevel', [
+                { grade: 'A', minScore: 75 },
+                { grade: 'B', minScore: 65 },
+                { grade: 'C', minScore: 50 },
+                { grade: 'D', minScore: 40 },
+                { grade: 'E', minScore: 30 },
+                { grade: 'U', minScore: 0 },
+            ]);
+        }
+
+        if (alevelSnap.exists()) {
+            const data = alevelSnap.data().gradeRanges;
+            form.setValue('alevel', ALEVEL_GRADES.map(g => ({ grade: g, minScore: data[g] || 0 })));
+        } else {
+            form.setValue('alevel', [
+                { grade: 'A', minScore: 85 },
+                { grade: 'B', minScore: 75 },
+                { grade: 'C', minScore: 65 },
+                { grade: 'D', minScore: 55 },
+                { grade: 'E', minScore: 45 },
+                { grade: 'O', minScore: 35 },
+                { grade: 'F', minScore: 0 },
+            ]);
+        }
+        
+      } catch (error) {
+        console.error("Error fetching grade boundaries:", error);
+        toast({ variant: 'destructive', title: "Error", description: "Could not fetch existing grade boundaries." });
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchData();
+  }, [olevelRef, alevelRef, form, toast]);
+
+
+  const onSubmit = async (values: FormValues) => {
+    if (!olevelRef || !alevelRef || !school) return;
+    setIsSubmitting(true);
+    
+    const olevelData = values.olevel.reduce((acc, { grade, minScore }) => ({ ...acc, [grade]: minScore }), {});
+    const alevelData = values.alevel.reduce((acc, { grade, minScore }) => ({ ...acc, [grade]: minScore }), {});
+
+    try {
+        await setDoc(olevelRef, { id: 'O-Level', schoolAlias: school.id, academicLevelId: 'O-Level', gradeRanges: olevelData }, { merge: true });
+        await setDoc(alevelRef, { id: 'A-Level', schoolAlias: school.id, academicLevelId: 'A-Level', gradeRanges: alevelData }, { merge: true });
+
+        toast({
+            title: 'Grade Boundaries Updated',
+            description: 'The grading scheme has been saved successfully.',
+        });
+    } catch (error) {
+        console.error("Error saving grade boundaries:", error);
+        toast({ variant: 'destructive', title: "Save Failed", description: "Could not save grade boundaries." });
+    } finally {
+        setIsSubmitting(false);
+    }
+  };
+  
+  if (isLoading) {
+    return (
+        <div>
+            <h1 className="text-2xl font-bold">Grade Boundaries</h1>
+            <p className="text-muted-foreground">Define the score ranges for each grade per academic level.</p>
+            <Skeleton className="mt-6 w-full h-96" />
+        </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold">Grade Boundaries</h1>
+        <p className="text-muted-foreground">Define the minimum score required to achieve each letter grade.</p>
+      </div>
+
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
+                <Card>
+                    <CardHeader>
+                        <CardTitle>Ordinary Level</CardTitle>
+                        <CardDescription>Set the grade boundaries for O-Level examinations.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        {form.watch('olevel').map((field, index) => (
+                            <FormField
+                                key={field.grade}
+                                control={form.control}
+                                name={`olevel.${index}.minScore`}
+                                render={({ field: formField }) => (
+                                    <FormItem className="flex items-center justify-between">
+                                        <FormLabel className="font-bold text-lg">Grade {field.grade}</FormLabel>
+                                        <div className="flex items-center gap-2 w-48">
+                                            <span>≥</span>
+                                            <FormControl>
+                                                <Input type="number" {...formField} className="text-right" />
+                                            </FormControl>
+                                        </div>
+                                    </FormItem>
+                                )}
+                            />
+                        ))}
+                    </CardContent>
+                </Card>
+                 <Card>
+                    <CardHeader>
+                        <CardTitle>Advanced Level</CardTitle>
+                        <CardDescription>Set the grade boundaries for A-Level examinations.</CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-4">
+                        {form.watch('alevel').map((field, index) => (
+                           <FormField
+                                key={field.grade}
+                                control={form.control}
+                                name={`alevel.${index}.minScore`}
+                                render={({ field: formField }) => (
+                                    <FormItem className="flex items-center justify-between">
+                                        <FormLabel className="font-bold text-lg">Grade {field.grade}</FormLabel>
+                                        <div className="flex items-center gap-2 w-48">
+                                            <span>≥</span>
+                                            <FormControl>
+                                                <Input type="number" {...formField} className="text-right" />
+                                            </FormControl>
+                                        </div>
+                                    </FormItem>
+                                )}
+                            />
+                        ))}
+                    </CardContent>
+                </Card>
+            </div>
+          <Button type="submit" disabled={isSubmitting}>
+            {isSubmitting && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            Save All Boundaries
+          </Button>
+        </form>
+      </Form>
+    </div>
+  );
+}
+
+
+================================================================================
+3. O-LEVEL BROADSHEET PAGE
+   (from: src/app/admin/olevel-broadsheet/page.tsx)
+================================================================================
+'use client'
+
+import { DataGridA3, GradeBoundaries } from "@/components/ui/DataGridA3";
+import { orderedOLevelSubjects } from "@/lib/subjects";
+import { StudentWithMarks } from "@/lib/types";
+import { Button } from "@/components/ui/button";
+import { useAdmin } from "@/context/AdminContext";
+import { Skeleton } from "@/components/ui/skeleton";
+
+// Extended dummy data for a more realistic broadsheet
+const dummyStudents: StudentWithMarks[] = [
+  {
+    id: 'doc1',
+    studentId: 'GHSB-F5A-01',
+    fullName: 'Abanda Herman',
+    sex: 'M',
+    marks: {
+      '0570': { score: 85, grade: 'A' }, '0580': { score: 92, grade: 'A' }, '0515': { score: 78, grade: 'B' },
+      '0530': { score: 65, grade: 'C' }, '0550': { score: 71, grade: 'B' }, '0510': { score: 55, grade: 'C' },
+      '0545': { score: 48, grade: 'D' }, '0560': { score: 88, grade: 'A' }, '0525': { score: 76, grade: 'B' },
+      '0595': { score: 81, grade: 'A' }, '0505': { score: 68, grade: 'C' },
+    }
+  },
+  {
+    id: 'doc2',
+    studentId: 'GHSB-F5A-02',
+    fullName: 'Bongwong Faith',
+    sex: 'F',
+    marks: {
+      '0570': { score: 95, grade: 'A' }, '0580': { score: 88, grade: 'A' }, '0515': { score: 81, grade: 'A' },
+      '0530': { score: 72, grade: 'B' }, '0550': { score: 68, grade: 'C' }, '0510': { score: 75, grade: 'B' },
+      '0545': { score: 82, grade: 'A' }, '0560': { score: 90, grade: 'A' },
+    }
+  },
+  {
+    id: 'doc3',
+    studentId: 'GHSB-F5A-03',
+    fullName: 'Chenwi Gilbert',
+    sex: 'M',
+    marks: {
+      '0570': { score: 45, grade: 'E' }, '0580': { score: 38, grade: 'F' }, '0515': { score: 51, grade: 'D' },
+      '0530': { score: 60, grade: 'C' }, '0550': { score: 62, grade: 'C' }, '0510': { score: 49, grade: 'D' },
+      '0545': { score: 55, grade: 'D' }, '0560': { score: 70, grade: 'B' }, '0520': { score: 58, grade: 'D' },
+    }
+  },
+    {
+    id: 'doc4',
+    studentId: 'GHSB-F5A-04',
+    fullName: 'Djomo Erika',
+    sex: 'F',
+    marks: {
+      '0570': { score: 25, grade: 'F' }, '0580': { score: 31, grade: 'F' }, '0515': { score: 40, grade: 'E' },
+    }
+  },
+];
+
+const dummyGradeBoundaries: GradeBoundaries = {
+    olevel: { 'A': 75, 'B': 65, 'C': 50, 'D': 45, 'E': 40, 'U': 0 },
+    alevel: { 'A': 70, 'B': 60, 'C': 50, 'D': 45, 'E': 40, 'O': 35 },
+};
+
+export default function OLevelBroadsheetPage() {
+  const { school } = useAdmin();
+
+  if (!school) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <Skeleton className="h-10 w-1/3" />
+          <Skeleton className="h-10 w-24" />
+        </div>
+        <Skeleton className="w-full h-[500px]" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between no-print">
+        <div>
+          <h1 className="text-2xl font-bold">O-Level Broadsheet</h1>
+          <p className="text-muted-foreground">Master report of all student results for O-Level.</p>
+        </div>
+        <Button onClick={() => window.print()}>Print Broadsheet</Button>
+      </div>
+      <DataGridA3
+        mode="broadsheet"
+        academicLevel="O-Level"
+        students={dummyStudents}
+        subjects={orderedOLevelSubjects}
+        schoolName={school.name}
+        examTitle="O-Level Mock Examination 2024"
+        schoolAddress={school.address}
+        schoolLogo={school.logoUrl}
+        gradeBoundaries={dummyGradeBoundaries}
+      />
+    </div>
+  );
+}
+
+
+================================================================================
+4. A-LEVEL BROADSHEET PAGE
+   (from: src/app/admin/alevel-broadsheet/page.tsx)
+================================================================================
+'use client'
+
+import { DataGridA3, GradeBoundaries } from "@/components/ui/DataGridA3";
+import { orderedALevelSubjects } from "@/lib/subjects";
+import { StudentWithMarks } from "@/lib/types";
+import { Button } from "@/components/ui/button";
+import { useAdmin } from "@/context/AdminContext";
+import { Skeleton } from "@/components/ui/skeleton";
+
+// Using A-Level specific data
+const dummyStudents: StudentWithMarks[] = [
+  {
+    id: 'doc1',
+    studentId: 'GHSB-U6S1-01',
+    fullName: 'Ngufor Peter',
+    sex: 'M',
+    marks: {
+      '0780': { score: 88, grade: 'A' }, // PHY
+      '0715': { score: 92, grade: 'A' }, // CHEM
+      '0765': { score: 78, grade: 'B' }, // PMM
+      '0775': { score: 85, grade: 'A' }, // F.MATH
+      '0795': { score: 70, grade: 'B' }, // C.SC
+    }
+  },
+  {
+    id: 'doc2',
+    studentId: 'GHSB-U6A2-01',
+    fullName: 'Fonguh Ashley',
+    sex: 'F',
+    marks: {
+      '0735': { score: 95, grade: 'A' }, // LIT
+      '0760': { score: 88, grade: 'A' }, // HIST
+      '0745': { score: 81, grade: 'A' }, // FRE
+      '0790': { score: 72, grade: 'B' }, // PHILO
+      '0725': { score: 68, grade: 'C' }, // ECO
+    }
+  },
+  {
+    id: 'doc3',
+    studentId: 'GHSB-U6S1-02',
+    fullName: 'Zidane Zong',
+    sex: 'M',
+    marks: {
+      '0780': { score: 35, grade: 'F' }, // PHY
+      '0715': { score: 45, grade: 'E' }, // CHEM
+      '0765': { score: 55, grade: 'D' }, // PMM
+    }
+  },
+];
+
+const dummyGradeBoundaries: GradeBoundaries = {
+    olevel: { 'A': 75, 'B': 65, 'C': 50, 'D': 45, 'E': 40, 'U': 0 },
+    alevel: { 'A': 70, 'B': 60, 'C': 50, 'D': 45, 'E': 40, 'O': 35 },
+};
+
+export default function ALevelBroadsheetPage() {
+  const { school } = useAdmin();
+
+  if (!school) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <Skeleton className="h-10 w-1/3" />
+          <Skeleton className="h-10 w-24" />
+        </div>
+        <Skeleton className="w-full h-[500px]" />
+      </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+       <div className="flex items-center justify-between no-print">
+        <div>
+          <h1 className="text-2xl font-bold">A-Level Broadsheet</h1>
+          <p className="text-muted-foreground">Master report of all student results for A-Level.</p>
+        </div>
+        <Button onClick={() => window.print()}>Print Broadsheet</Button>
+      </div>
+      <DataGridA3
+        mode="broadsheet"
+        academicLevel="A-Level"
+        students={dummyStudents}
+        subjects={orderedALevelSubjects}
+        schoolName={school.name}
+        examTitle="A-Level Mock Examination 2024"
+        schoolAddress={school.address}
+        schoolLogo={school.logoUrl}
+        gradeBoundaries={dummyGradeBoundaries}
+      />
+    </div>
+  );
+}
+
+
+================================================================================
+5. MARKS MONITORING PAGE
+   (from: src/app/admin/monitor-marks/page.tsx)
+================================================================================
+'use client'
+import { useState, useMemo } from "react";
+import { DataGridA3, GradeBoundaries } from "@/components/ui/DataGridA3";
+import { orderedOLevelSubjects, orderedALevelSubjects } from "@/lib/subjects";
+import { StudentWithMarks, AcademicLevel, Subject } from "@/lib/types";
+import { Button } from "@/components/ui/button";
+import { useAdmin } from "@/context/AdminContext";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Card, CardHeader, CardTitle, CardDescription, CardContent } from '@/components/ui/card';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { academicYears, mockTypes } from '@/lib/academic-structure';
+import { ArrowLeft } from "lucide-react";
+
+const dummyStudents: StudentWithMarks[] = [
+  {
+    id: 'doc1',
+    studentId: 'GHSB-F5S-01',
+    fullName: 'Abanda Herman',
+    sex: 'M',
+    marks: {
+      '0570': { score: 85, grade: 'A', teacherId: 't1', submittedAt: new Date('2024-05-20') },
+      '0580': { score: 92, grade: 'A', teacherId: 't2', submittedAt: new Date('2024-05-21') },
+      '0515': { score: 78, grade: 'B', teacherId: 't3', submittedAt: new Date('2024-05-22') },
+      '0530': { score: 65, grade: 'C', teacherId: 't4' },
+      '0550': { score: 71, grade: 'B', teacherId: 't5' },
+    }
+  },
+  {
+    id: 'doc2',
+    studentId: 'GHSB-F5S-02',
+    fullName: 'Bongwong Faith',
+    sex: 'F',
+    marks: {
+      '0570': { score: 95, grade: 'A', teacherId: 't1', submittedAt: new Date('2024-05-20') },
+      '0580': { score: 88, grade: 'A', teacherId: 't2', submittedAt: new Date('2024-05-21') },
+      '0515': { score: 81, grade: 'A', teacherId: 't3' },
+      '0530': { score: 72, grade: 'B', teacherId: 't4', submittedAt: new Date() },
+      '0550': { score: 68, grade: 'C', teacherId: 't5' },
+    }
+  },
+];
+
+const teachers = {
+  't1': { name: 'Mr. John Doe', phone: '677112233'},
+  't2': { name: 'Ms. Jane Smith', phone: '655998877'},
+  't3': { name: 'Mr. Peter Jones', phone: '699887766'},
+  't4': { name: 'Ms. Mary Ann', phone: '675443322'},
+  't5': { name: 'Mr. Paul Simon', phone: '688776655'},
+  't6': { name: 'Ms. Alice Wonderland', phone: '688776655'},
+};
+
+const dummyGradeBoundaries: GradeBoundaries = {
+    olevel: { 'A': 75, 'B': 65, 'C': 50, 'D': 45, 'E': 40, 'U': 0 },
+    alevel: { 'A': 70, 'B': 60, 'C': 50, 'D': 45, 'E': 40, 'O': 35 },
+};
+
+
+export default function MonitorMarksPage() {
+  const { school } = useAdmin();
+  const [lockedSubjects, setLockedSubjects] = useState<Record<string, boolean>>({});
+
+  // New state for selection
+  const [year, setYear] = useState('');
+  const [mockType, setMockType] = useState('');
+  const [level, setLevel] = useState<AcademicLevel | null>(null);
+  const [showSheet, setShowSheet] = useState(false);
+
+  const subjectsForMonitoring = useMemo(() => {
+    let subjectList: Subject[] = [];
+    if (level === 'O-Level') {
+      subjectList = orderedOLevelSubjects;
+    } else if (level === 'A-Level') {
+      subjectList = orderedALevelSubjects;
+    }
+
+    // Augment with dummy teacher info
+    return subjectList.map((sub, index) => {
+      const teacherKey = `t${(index % 6) + 1}`;
+      return {
+        ...sub,
+        // @ts-ignore
+        teacher: teachers[teacherKey]
+      }
+    });
+  }, [level]);
+
+
+  const handleLockSubject = (subjectCode: string, isLocked: boolean) => {
+    // In a real app, this would trigger a Firestore write to the `examLocks` collection.
+    setLockedSubjects(prev => ({...prev, [subjectCode]: isLocked}));
+    console.log(`Subject ${subjectCode} is now ${isLocked ? 'locked' : 'unlocked'}`);
+  }
+
+  const selectionReady = year && mockType && level;
+
+  if (!school) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-10 w-1/3" />
+        <Skeleton className="w-full h-[500px]" />
+      </div>
+    );
+  }
+
+  if (!showSheet) {
+    return (
+        <div className="space-y-6">
+            <div>
+              <h1 className="text-2xl font-bold">Monitor Marks Submissions</h1>
+              <p className="text-muted-foreground">Select the examination context to view the monitoring sheet.</p>
+            </div>
+            <Card className="max-w-2xl">
+                <CardHeader>
+                    <CardTitle>Select Context</CardTitle>
+                    <CardDescription>Choose the year, mock type, and academic level.</CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                     <div className="space-y-2">
+                        <label className="text-sm font-medium">Academic Year</label>
+                        <Select onValueChange={setYear} value={year}>
+                            <SelectTrigger><SelectValue placeholder="Select a year..." /></SelectTrigger>
+                            <SelectContent>{academicYears.map(y => <SelectItem key={y} value={y}>{y}</SelectItem>)}</SelectContent>
+                        </Select>
+                    </div>
+                     <div className="space-y-2">
+                        <label className="text-sm font-medium">Mock Type</label>
+                        <Select onValueChange={setMockType} value={mockType}>
+                            <SelectTrigger><SelectValue placeholder="Select a mock type..." /></SelectTrigger>
+                            <SelectContent>{mockTypes.map(t => <SelectItem key={t} value={t}>{t}</SelectItem>)}</SelectContent>
+                        </Select>
+                    </div>
+                     <div className="space-y-2">
+                        <label className="text-sm font-medium">Academic Level</label>
+                        <Select onValueChange={(v) => setLevel(v as AcademicLevel)} value={level || ''}>
+                            <SelectTrigger><SelectValue placeholder="Select a level..." /></SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="O-Level">O-Level</SelectItem>
+                                <SelectItem value="A-Level">A-Level</SelectItem>
+                            </SelectContent>
+                        </Select>
+                    </div>
+                    <Button onClick={() => setShowSheet(true)} disabled={!selectionReady} className="mt-4 w-full">
+                        Load Monitoring Sheet
+                    </Button>
+                </CardContent>
+            </Card>
+        </div>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between no-print">
+        <div>
+          <h1 className="text-2xl font-bold">Monitor Marks Submissions</h1>
+          <p className="text-muted-foreground">
+            Tracking submissions for: {year} / {mockType} / {level}
+          </p>
+        </div>
+        <div className="flex gap-2">
+            <Button variant="outline" onClick={() => setShowSheet(false)}>
+                <ArrowLeft className="w-4 h-4 mr-2" />
+                Change Selection
+            </Button>
+            <Button onClick={() => window.print()}>Print Monitoring Sheet</Button>
+        </div>
+      </div>
+      <DataGridA3
+        mode="monitoring"
+        academicLevel={level!}
+        students={dummyStudents}
+        subjects={subjectsForMonitoring}
+        onLockSubject={handleLockSubject}
+        lockedSubjects={lockedSubjects}
+        schoolName={school.name}
+        examTitle={`${level} ${mockType} Examination ${year}`}
+        schoolAddress={school.address}
+        schoolLogo={school.logoUrl}
+        gradeBoundaries={dummyGradeBoundaries}
+      />
+    </div>
+  );
+}
+
+
+
+================================================================================
+6. SUBJECT DEFINITIONS & ORDERING
+   (from: src/lib/subjects.ts)
+================================================================================
+import { Subject } from './types';
+
+export const olevelSubjects: Subject[] = [
+  { code: '0505', name: 'ACCOUNTING', abbr: 'ACCT' },
+  { code: '0510', name: 'BIOLOGY', abbr: 'BIO' },
+  { code: '0515', name: 'CHEMISTRY', abbr: 'CHEM' },
+  { code: '0520', name: 'COMMERCE', abbr: 'COMM' },
+  { code: '0525', name: 'ECONOMICS', abbr: 'ECO' },
+  { code: '0530', name: 'ENGLISH LANGUAGE', abbr: 'ENGL' },
+  { code: '0535', name: 'LITERATURE IN ENGLISH', abbr: 'LIT' },
+  { code: '0540', name: 'FOOD AND NUTRITION', abbr: 'F.NUT' },
+  { code: '0545', name: 'FRENCH', abbr: 'FRE' },
+  { code: '0550', name: 'GEOGRAPHY', abbr: 'GEO' },
+  { code: '0555', name: 'GEOLOGY', abbr: 'GGY' },
+  { code: '0560', name: 'HISTORY', abbr: 'HIST' },
+  { code: '0562', name: 'CITIZENSHIP EDUCATION', abbr: 'CZE' },
+  { code: '0565', name: 'HUMAN BIOLOGY', abbr: 'H.BIO' },
+  { code: '0570', name: 'MATHEMATICS', abbr: 'MATH' },
+  { code: '0575', name: 'ADDITIONAL MATHS', abbr: 'A.MATH' },
+  { code: '0580', name: 'PHYSICS', abbr: 'PHY' },
+  { code: '0585', name: 'RELIGIOUS STUDIES', abbr: 'REL.S' },
+  { code: '0590', name: 'LOGIC', abbr: 'LOGIC' },
+  { code: '0595', name: 'COMPUTER SCIENCES', abbr: 'C.SC' },
+];
+
+export const alevelSubjects: Subject[] = [
+  { code: '0705', name: 'ACCOUNTING', abbr: 'ACCT' },
+  { code: '0710', name: 'BIOLOGY', abbr: 'BIO' },
+  { code: '0715', name: 'CHEMISTRY', abbr: 'CHEM' },
+  { code: '0725', name: 'ECONOMICS', abbr: 'ECO' },
+  { code: '0730', name: 'ENGLISH LANGUAGE', abbr: 'ENGL' },
+  { code: '0735', name: 'LITERATURE IN ENGLISH', abbr: 'LIT' },
+  { code: '0740', name: 'FOOD SCIENCE AND NUTRITION', abbr: 'F.S.N' },
+  { code: '0745', name: 'FRENCH', abbr: 'FRE' },
+  { code: '0750', name: 'GEOGRAPHY', abbr: 'GEO' },
+  { code: '0755', name: 'GEOLOGY', abbr: 'GGY' },
+  { code: '0760', name: 'HISTORY', abbr: 'HIST' },
+  { code: '0765', name: 'PURE MATHS WITH MECHANICS', abbr: 'PMM' },
+  { code: '0770', name: 'PURE MATHS WITH STATISTICS', abbr: 'PMS' },
+  { code: '0775', name: 'FURTHER MATHS', abbr: 'F.MATH' },
+  { code: '0780', name: 'PHYSICS', abbr: 'PHY' },
+  { code: '0785', name: 'RELIGIOUS STUDIES', abbr: 'REL.S' },
+  { code: '0790', name: 'PHILOSOPHY', abbr: 'PHILO' },
+  { code: '0795', name: 'COMPUTER SCIENCES', abbr: 'C.SC' },
+  { code: '0796', name: 'INFO AND COMM. TECH', abbr: 'ICT' },
+];
+
+// User-defined order with corrected abbreviations
+const olevelOrder = ['ENGL', 'MATH', 'FRE', 'ECO', 'GEO', 'C.SC', 'CHEM', 'PHY', 'HIST', 'LIT', 'BIO', 'COMM', 'CZE', 'A.MATH'];
+const alevelOrder = ['CHEM', 'BIO', 'HIST', 'ECO', 'GEO', 'PMS', 'PMM', 'ICT', 'GGY', 'ENGL', 'LIT', 'PHILO', 'REL.S', 'F.MATH', 'F.S.N'];
+
+
+// Helper function to sort subjects based on a given order, keeping unsorted ones at the end
+const sortSubjects = (subjects: Subject[], order: string[]): Subject[] => {
+    const orderedPart = order
+        .map(abbr => subjects.find(s => s.abbr === abbr))
+        .filter((s): s is Subject => s !== undefined);
+    
+    const remainingPart = subjects.filter(s => !order.includes(s.abbr));
+    
+    return [...orderedPart, ...remainingPart];
+};
+
+export const orderedOLevelSubjects = sortSubjects(olevelSubjects, olevelOrder);
+export const orderedALevelSubjects = sortSubjects(alevelSubjects, alevelOrder);
+
+
+================================================================================
+7. CORE DATA TYPES
+   (from: src/lib/types.ts)
+================================================================================
+import { Timestamp } from 'firebase/firestore';
+
+export type SchoolRequest = {
+  id: string;
+  schoolName: string;
+  schoolAlias: string;
+  schoolAddress: string;
+  schoolLogoUrl: string; // Should be base64 string
+  adminFullName: string;
+  adminEmail: string;
+  adminPhoneNumber: string;
+  adminUserId: string;
+  status: 'pending' | 'approved' | 'rejected';
+  requestedAt?: Timestamp; // Make optional as it's server-generated
+};
+
+export type School = {
+  id: string; // The alias
+  name: string;
+  address: string;
+  logoUrl: string; // Can be a base64 data URL
+  createdAt: Timestamp;
+  updatedAt: Timestamp;
+};
+
+export type UserProfile = {
+    id: string;
+    fullName: string;
+    email: string;
+    phoneNumber: string;
+    isTeacher: boolean;
+    schoolAlias: string;
+    createdAt: Timestamp;
+    updatedAt: Timestamp;
+};
+
+export type TeacherSubjectAssignment = {
+  id: string;
+  teacherId: string;
+  subjectId: string;
+  schoolAlias: string;
+  academicYearId: string;
+  assignedAt: Timestamp;
+};
+
+
+// For Broadsheet and Monitoring
+export type Subject = {
+  code: string;
+  name: string;
+  abbr: string;
+  teacher?: { name: string; phone: string; };
+};
+
+export type Mark = {
+  score: number;
+  grade: string;
+  teacherId?: string;
+  submittedAt?: Date;
+};
+
+export type Student = {
+    id: string; // Firestore document ID
+    studentId?: string; // The human-readable ID, e.g. GHSB-F5A-01. Optional.
+    name: string;
+    sex: 'M' | 'F';
+    class: string; // e.g., 'FORM FIVE ARTS'
+    schoolAlias: string;
+    series?: string; // e.g., 'S1' for A-Level
+    parentName?: string;
+    parentPhone?: string;
+    residence?: string;
+};
+
+
+export type StudentWithMarks = {
+  id: string; // Document ID
+  studentId?: string;
+  fullName: string;
+  sex: 'M' | 'F';
+  marks: {
+    [subjectCode: string]: Mark;
+  };
+  totalScore?: number;
+  averageScore?: number;
+  rank?: number;
+  totalPoints?: number;
+  papersSat?: number;
+  papersPassed?: number;
+  status?: 'PASS' | 'FAIL';
+  gradeCounts?: Record<string, number>;
+  pass?: boolean;
+};
+
+export type AcademicLevel = 'O-Level' | 'A-Level';
+
+
+================================================================================
+END OF GRADE & SHEET MANAGEMENT KIT - BLINGSMOCK DIGITAL
+================================================================================
