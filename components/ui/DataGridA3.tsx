@@ -208,7 +208,8 @@ export const DataGridA3: React.FC<DataGridA3Props> = ({
                     <th className="p-2 border-l-2 border-black">Papers Sat</th>
                     <th className="p-2 border-l border-slate-300">Papers Passed</th>
                     <th className="p-2 border-l border-slate-300">Total Points</th>
-                    <th className="p-2 border-l border-slate-300">Average</th>
+                    <th className="p-2 border-l border-slate-300 font-bold text-amber-500">A's</th>
+                    <th className="p-2 border-l border-slate-300 font-bold text-slate-600">B's</th>
                     <th className="p-2 border-l border-slate-300">Status</th>
                     <th className="p-2 border-l border-slate-300">Rank</th>
                   </>
@@ -253,7 +254,8 @@ export const DataGridA3: React.FC<DataGridA3Props> = ({
                     <td className="p-2 border-l-2 border-black text-center font-bold">{student.papersSat}</td>
                     <td className="p-2 border-l border-slate-300 text-center font-bold">{student.papersPassed}</td>
                     <td className="p-2 border-l border-slate-300 text-center font-bold">{student.totalPoints}</td>
-                    <td className="p-2 border-l border-slate-300 text-center font-bold">{student.averageScore?.toFixed(2)}%</td>
+                    <td className="p-2 border-l border-slate-300 text-center font-bold text-amber-600">{student.gradeCounts?.A || 0}</td>
+                    <td className="p-2 border-l border-slate-300 text-center font-bold text-slate-700">{student.gradeCounts?.B || 0}</td>
                     <td className={cn("p-2 border-l border-slate-300 text-center font-black", student.status === 'PASS' ? 'text-green-600' : 'text-red-600')}>{student.status}</td>
                     <td className="p-2 border-l border-slate-300 text-center font-bold">{student.rank}</td>
                   </>

@@ -1,0 +1,125 @@
+================================================================================
+BLINGSMOCK DIGITAL KIT: Subject, Series & Broadsheet Logic v1.0
+================================================================================
+
+This document outlines the academic structure (subjects, classes, series) and
+the logic behind the layout and generation of broadsheets and monitoring sheets.
+
+---
+CONTENTS
+---
+1.  Academic Structure (Subjects & Series)
+2.  Broadsheet Layout & Logic
+3.  Marks Monitoring Sheet Logic
+
+================================================================================
+1. ACADEMIC STRUCTURE (SUBJECTS & SERIES)
+================================================================================
+
+The application's academic framework is divided into O-Level and A-Level, each
+with specific classes, streams, and subject combinations. This structure is
+defined in `src/lib/academic-structure.ts`.
+
+---
+O-LEVEL CLASSES (FORM 5)
+---
+
+**1. FORM FIVE SCIENCE (F5SCI)**
+   - Subjects Offered: MATHEMATICS, BIOLOGY, CHEMISTRY, PHYSICS, ENGLISH LANGUAGE, FRENCH, ADDITIONAL MATHS, GEOGRAPHY, COMPUTER SCIENCES, RELIGIOUS STUDIES, ECONOMICS.
+
+**2. FORM FIVE ARTS (F5ART)**
+   - Subjects Offered: LITERATURE IN ENGLISH, HISTORY, ECONOMICS, COMMERCE, CITIZENSHIP EDUCATION, ENGLISH LANGUAGE, FRENCH, MATHEMATICS, GEOGRAPHY, RELIGIOUS STUDIES, COMPUTER SCIENCES, ACCOUNTING.
+
+---
+A-LEVEL STREAMS & SERIES (UPPER 6)
+---
+
+The A-Level is divided into two main streams (Arts and Science), which are
+further broken down into pre-defined "Series" representing specific subject
+combinations.
+
+**1. UPPER SIXTH SCIENCE (U6SCI)**
+   - **S1 Series:** Pure Maths with Mechanics, Physics, Chemistry, Further Maths, Computer Sciences.
+   - **S2 Series:** Biology, Chemistry, Pure Maths with Mechanics, Physics, Computer Sciences, Info and Comm. Tech.
+   - **S3 Series:** Biology, Chemistry, Pure Maths with Statistics, Geography, Computer Sciences, Info and Comm. Tech.
+   - **S4 Series:** Biology, Chemistry, Geology, Pure Maths with Statistics, Info and Comm. Tech.
+   - **S5 Series:** Biology, Chemistry, Food Science and Nutrition, Pure Maths with Statistics, Info and Comm. Tech.
+
+**2. UPPER SIXTH ARTS (U6ART)**
+   - **A1 Series:** Literature in English, History, French, Philosophy, Info and Comm. Tech.
+   - **A2 Series:** History, Economics, Geography, Pure Maths with Statistics, Info and Comm. Tech, English Language.
+   - **A3 Series:** Literature in English, History, Economics, French, Philosophy, Info and Comm. Tech.
+   - **A4 Series:** Economics, Geography, Pure Maths with Statistics, Info and Comm. Tech, English Language.
+   - **A5 Series:** Literature in English, History, Philosophy, Religious Studies, French, Info and Comm. Tech.
+
+================================================================================
+2. BROADSHEET LAYOUT & LOGIC
+================================================================================
+
+The broadsheet is a critical A3-sized document that provides a comprehensive,
+merit-ranked summary of student performance.
+
+---
+**SUBJECT ARRANGEMENT (CRITICAL INSTRUCTION)**
+---
+The horizontal order of subjects on the broadsheet is NOT alphabetical. It is
+intentionally predefined to maintain a consistent, standardized layout across
+all generated documents.
+
+**This order MUST BE RESPECTED.**
+
+The specific order is defined in `src/lib/subjects.ts` within the
+`orderedOLevelSubjects` and `orderedALevelSubjects` constants. Modifying this
+order will change the layout for all past and future broadsheets.
+
+---
+**SUMMARY COLUMNS & RANKING LOGIC**
+---
+The columns to the right of the subject marks provide a summary for each student:
+1.  **Papers Sat:** Total number of subjects with a mark.
+2.  **Papers Passed:** Total subjects with a passing grade (not 'F', 'U', or 'O').
+3.  **Total Points:** Sum of points based on grade (O-Level: A=1, B=2...; A-Level: A=5, B=4...).
+4.  **A's:** The total count of 'A' grades achieved.
+5.  **B's:** The total count of 'B' grades achieved.
+6.  **Status:** 'PASS' or 'FAIL' based on the number of papers passed.
+7.  **Rank:** The student's position in the class.
+
+The **Merit-Based Ranking** is calculated as follows:
+- First, by **Pass/Fail Status**.
+- Second, by **Total Points** (lower is better for O-Level, higher for A-Level).
+- Finally, as a tie-breaker, by the **number of 'A' grades**, then 'B' grades, then 'C' grades, and so on.
+
+---
+**GRADE HIGHLIGHTING LOGIC**
+---
+- **'A' Grades:** To immediately draw attention to top performance, any cell containing an 'A' grade is visually highlighted with a yellow ring and a circular badge.
+- **'B' Grades & Others:** While 'B' grades are counted in the summary for ranking, they do not receive special visual highlighting in the main grid.
+
+================================================================================
+3. MARKS MONITORING SHEET LOGIC
+================================================================================
+
+This sheet provides administrators with a real-time overview of the mark
+submission process.
+
+---
+**HEADER INFORMATION**
+---
+Each subject column has a detailed, multi-line header providing key information
+at a glance:
+- **Row 1: Subject Abbreviation:** The short code for the subject (e.g., 'PHY').
+- **Row 2: Teacher's Name:** The full name of the teacher assigned to that subject.
+- **Row 3: Teacher's Phone:** The contact number for the assigned teacher.
+- **Row 4: Submission Date:** The date the marks were submitted. If no marks have been submitted, this will display "PENDING" in an orange color.
+
+---
+**ADMIN VERIFICATION CHECKBOX**
+---
+At the bottom of the monitoring grid, there is a special row labeled
+"Admin Verification (Lock)".
+- **Functionality:** This row contains a checkbox for each subject.
+- **Purpose:** When an administrator checks this box, it "locks" all the marks for that specific subject. This is the final step of verification and prevents the assigned teacher from making any further edits or changes to the submitted marks for that class and exam.
+
+================================================================================
+END OF KIT - BLINGSMOCK DIGITAL
+================================================================================
