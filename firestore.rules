@@ -59,13 +59,12 @@ service cloud.firestore {
     
     // Student Information (root collection)
     match /students/{studentId} {
-      // Admins can read student data from their own school.
-      // The `list` permission is broad (any admin can query), but Firestore
-      // will enforce the `get` permission on each document returned by a query.
-      // This is secure as long as client queries always filter by schoolAlias.
-      allow get, update, delete: if isAdminForSchool(resource.data.schoolAlias);
-      allow list: if exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
-
+      // Admins can read, update, and delete student data from their own school.
+      // The 'read' rule covers both 'get' and 'list' operations. Firestore ensures
+      // that for 'list', the query must contain a 'where' clause that aligns
+      // with this rule (i.e., filtering by schoolAlias).
+      allow read, update, delete: if isAdminForSchool(resource.data.schoolAlias);
+      
       // Admins can create students for their own school.
       allow create: if isAdminForSchool(request.resource.data.schoolAlias);
     }
