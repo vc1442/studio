@@ -20,17 +20,10 @@ service cloud.firestore {
         && get(/databases/$(database)/documents/roles_admin/$(request.auth.uid)).data.schoolAlias == schoolAlias;
     }
     
-    // Checks if a user is a teacher within a given school context.
-    function isTeacherForSchool(schoolAlias) {
-        // Based on the 'isTeacher' flag on the user's profile.
-        return isSignedIn()
-            && get(/databases/$(database)/documents/schools/$(schoolAlias)/users/$(request.auth.uid)).data.isTeacher == true;
-    }
-
     // --- Developer-Only Collections ---
     match /roles_developer/{developerUid} {
       // Only developers can manage the list of developers.
-      allow read, write, delete: if isDeveloper();
+      allow read, write: if isDeveloper();
     }
     
     match /schoolRequests/{schoolRequestId} {
@@ -50,56 +43,22 @@ service cloud.firestore {
       allow write: if isDeveloper();
     }
 
-    // --- Public & School-Specific Data ---
+    // --- School Data ---
     match /schools/{schoolAlias} {
-      // Anyone can read a school's public profile to verify its existence.
+      // Anyone can read a school's public profile or list all schools.
       allow read: if true;
-      // Only the school's admin or a developer can update it.
-      allow update: if isAdminForSchool(schoolAlias) || isDeveloper();
-      // Only developers can create new schools (via the approval process).
-      allow create: if isDeveloper();
+      // Developers manage the school document itself.
+      allow write: if isDeveloper();
       
-      // --- Granular School Subcollection Rules ---
-      
-      // Student records are now nested under their school
-      match /students/{studentDocId} {
-        // Only the admin of this specific school can read or write student data.
-        allow read, write: if isAdminForSchool(schoolAlias);
-      }
-      
-      // User profiles are nested under their school
-      match /users/{userId} {
-        // Admin of this school can do anything.
-        allow read, write: if isAdminForSchool(schoolAlias);
-        // A user can update their own profile, but not change their schoolAlias
-        allow update: if request.auth.uid == userId && request.resource.data.schoolAlias == resource.data.schoolAlias;
-      }
-
-      // Marks
-      match /academicYears/{academicYearId}/marks/{markId} {
-          // Admin has full control
+      // --- RECURSIVE RULE FOR ALL SCHOOL SUBCOLLECTIONS ---
+      // This single rule grants the designated admin of `schoolAlias`
+      // full read/write access to all documents in all subcollections under their school.
+      // This includes users, students, marks, settings, etc., and definitively
+      // resolves the permission error for list queries.
+      match /{subcollection}/{docId=**} {
           allow read, write: if isAdminForSchool(schoolAlias);
-          // Teacher-specific rules can be added here
-      }
-
-      // Other School-Specific Settings
-      match /gradeBoundaries/{gradeBoundaryId} {
-        allow read, write: if isAdminForSchool(schoolAlias);
-      }
-      match /settings/settings {
-        allow read, write: if isAdminForSchool(schoolAlias);
-      }
-       match /examLocks/{examLockId} {
-        allow read, write: if isAdminForSchool(schoolAlias);
-      }
-       match /classRegistrationStatus/{classRegId} {
-        allow read, write: if isAdminForSchool(schoolAlias);
-      }
-      match /academicYears/{academicYearId}/teacherSubjectAssignments/{assignmentId} {
-         allow read, write: if isAdminForSchool(schoolAlias);
       }
     }
-    
 
     // --- Global Read-Only Data (Managed by Developers) ---
     match /{collection}/{docId} 
@@ -109,5 +68,3 @@ service cloud.firestore {
     }
   }
 }
-
-    
