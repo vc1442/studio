@@ -1,17 +1,19 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { Building, Mail, User, Lock, Phone, Upload, Home, Key } from 'lucide-react';
+import { Building, Mail, User, Lock, Phone, Upload, Home, Key, AlertCircle, Loader2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { useToast } from '@/hooks/use-toast';
 import { createUserWithEmailAndPassword } from 'firebase/auth';
-import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { collection, addDoc, serverTimestamp, doc, getDoc } from 'firebase/firestore';
 import { useFirebase, FirestorePermissionError, errorEmitter } from '@/firebase';
 import Image from 'next/image';
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+
 
 export default function RegisterSchool() {
   const [schoolName, setSchoolName] = useState('');
@@ -24,9 +26,35 @@ export default function RegisterSchool() {
   const [adminPhoneNumber, setAdminPhoneNumber] = useState('');
   const [password, setPassword] = useState('');
   const [isLoading, setIsLoading] = useState(false);
+  const [aliasStatus, setAliasStatus] = useState<'idle' | 'checking' | 'exists' | 'available'>('idle');
+
   const router = useRouter();
   const { toast } = useToast();
   const { auth, firestore } = useFirebase();
+
+  useEffect(() => {
+    if (schoolAlias.trim() === '') {
+        setAliasStatus('idle');
+        return;
+    }
+
+    setAliasStatus('checking');
+    const debounceTimer = setTimeout(async () => {
+        const alias = schoolAlias.trim().toLowerCase();
+        if (alias) {
+            try {
+                const schoolDocRef = doc(firestore, 'schools', alias);
+                const docSnap = await getDoc(schoolDocRef);
+                setAliasStatus(docSnap.exists() ? 'exists' : 'available');
+            } catch (error) {
+                console.error("Error checking alias:", error);
+                setAliasStatus('idle'); // Fallback to neutral state on error
+            }
+        }
+    }, 500); // 500ms debounce
+
+    return () => clearTimeout(debounceTimer);
+}, [schoolAlias, firestore]);
 
   const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     if (e.target.files && e.target.files[0]) {
@@ -50,6 +78,16 @@ export default function RegisterSchool() {
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+
+    if (aliasStatus === 'exists' || aliasStatus === 'checking') {
+        toast({
+            variant: "destructive",
+            title: "Alias Issue",
+            description: "Please choose a unique school alias before submitting.",
+        });
+        return;
+    }
+
     setIsLoading(true);
 
     if (!schoolLogo) {
@@ -65,21 +103,14 @@ export default function RegisterSchool() {
     let user;
 
     try {
-      // Use the provided admin email for authentication
       const userCredential = await createUserWithEmailAndPassword(auth, adminEmail, password);
       user = userCredential.user;
     } catch (error: any) {
       console.error("Auth creation failed:", error);
-      let description = "Could not create administrator account.";
-      if (error.code === 'auth/email-already-in-use') {
-        description = `This email address is already in use. Please use a different one.`;
-      } else {
-        description = error.message;
-      }
       toast({
         variant: "destructive",
         title: "Registration Failed",
-        description: description,
+        description: error.code === 'auth/email-already-in-use' ? `This email address is already in use.` : error.message,
       });
       setIsLoading(false);
       return;
@@ -115,7 +146,6 @@ export default function RegisterSchool() {
             requestResourceData: requestData,
         });
         errorEmitter.emit('permission-error', permissionError);
-
         toast({
             variant: "destructive",
             title: "Registration Failed",
@@ -137,6 +167,17 @@ export default function RegisterSchool() {
         <h1 className="text-3xl md:text-4xl font-black text-slate-900 mb-2">Register Your School</h1>
         <p className="text-slate-500 mb-8">Submit your school's details for approval by our team.</p>
 
+        <Alert variant="destructive" className="mb-8 bg-amber-50 border-amber-200 text-amber-800">
+            <AlertCircle className="h-4 w-4 !text-amber-600" />
+            <AlertTitle className="text-amber-900 font-bold">Important Notices</AlertTitle>
+            <AlertDescription className="!text-amber-700">
+                <ul className="list-disc pl-5 space-y-1 mt-2">
+                <li>Ensure all administrative credentials provided are official.</li>
+                <li>Double-check the school's unique identification alias before submitting.</li>
+                </ul>
+            </AlertDescription>
+        </Alert>
+
         <form onSubmit={handleSubmit} className="space-y-8">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-10">
             {/* Left Column */}
@@ -157,6 +198,9 @@ export default function RegisterSchool() {
                   <Key className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
                   <Input id="schoolAlias" type="text" placeholder="e.g., GHSB" value={schoolAlias} onChange={(e) => setSchoolAlias(e.target.value)} required className="pl-9 uppercase" />
                 </div>
+                 {aliasStatus === 'checking' && <p className="text-xs text-slate-500 flex items-center gap-1 pt-1"><Loader2 className="animate-spin w-3 h-3" /> Checking availability...</p>}
+                 {aliasStatus === 'exists' && <p className="text-xs text-red-600 font-semibold pt-1">This alias is already in use. To ensure uniqueness, please append the two-letter code of your Region or Town. Example: If your school is GBHS Mbalmayo, use GBHSMB.</p>}
+                 {aliasStatus === 'available' && <p className="text-xs text-green-600 font-semibold pt-1">Alias is available.</p>}
               </div>
 
               <div className="space-y-2">
@@ -222,8 +266,8 @@ export default function RegisterSchool() {
           </div>
 
           <div className="md:col-span-2 pt-8 flex flex-col items-center">
-            <Button type="submit" className="w-full max-w-md text-lg py-6 font-bold" disabled={isLoading}>
-              {isLoading ? 'Submitting...' : 'Submit for Approval'}
+            <Button type="submit" className="w-full max-w-md text-lg py-6 font-bold" disabled={isLoading || aliasStatus === 'exists' || aliasStatus === 'checking'}>
+              {isLoading ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : 'Submit for Approval'}
             </Button>
             <Button type="button" variant="ghost" className="w-full max-w-md mt-4" onClick={() => router.push('/')}>
                 <Home className="mr-2 h-4 w-4" />
