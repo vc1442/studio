@@ -1,0 +1,800 @@
+================================================================================
+BLINGSMOCK DIGITAL KIT: Portal Forms & Logic v1.0
+================================================================================
+
+This kit contains the exact code and logic for the various user-facing portal
+forms: administrator registration and sign-in, universal teacher registration
+and sign-in, and parent sign-in.
+
+---
+CONTENTS
+---
+1.  Admin Registration Form (Cyberpunk Design)
+2.  Admin Sign-In Form (School-Specific)
+3.  Universal Teacher Registration Form
+4.  Universal Teacher Sign-In Form
+5.  Parent Access Logic & Sign-In Form
+
+================================================================================
+1. ADMIN REGISTRATION FORM
+   (File: src/app/register-school/page.tsx)
+================================================================================
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { motion } from 'framer-motion';
+import { Building, Mail, User, Lock, Phone, Upload, Home, Key } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useToast } from '@/hooks/use-toast';
+import { createUserWithEmailAndPassword } from 'firebase/auth';
+import { collection, addDoc, serverTimestamp } from 'firebase/firestore';
+import { useFirebase, FirestorePermissionError, errorEmitter } from '@/firebase';
+import Image from 'next/image';
+
+export default function RegisterSchool() {
+  const [schoolName, setSchoolName] = useState('');
+  const [schoolAlias, setSchoolAlias] = useState('');
+  const [schoolAddress, setSchoolAddress] = useState('');
+  const [schoolLogo, setSchoolLogo] = useState<string | null>(null); // To hold base64 string
+  const [schoolLogoFile, setSchoolLogoFile] = useState<File | null>(null); // To hold file object for preview
+  const [adminFullName, setAdminFullName] = useState('');
+  const [adminEmail, setAdminEmail] = useState('');
+  const [adminPhoneNumber, setAdminPhoneNumber] = useState('');
+  const [password, setPassword] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const router = useRouter();
+  const { toast } = useToast();
+  const { auth, firestore } = useFirebase();
+
+  const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files[0]) {
+      const file = e.target.files[0];
+      if (file.size > 2 * 1024 * 1024) { // 2MB limit
+        toast({
+          variant: "destructive",
+          title: "File Too Large",
+          description: "Please upload a logo smaller than 2MB.",
+        });
+        return;
+      }
+      setSchoolLogoFile(file);
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        setSchoolLogo(reader.result as string);
+      };
+      reader.readAsDataURL(file);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setIsLoading(true);
+
+    if (!schoolLogo) {
+      toast({
+        variant: "destructive",
+        title: "Logo Required",
+        description: "Please upload a school logo to continue.",
+      });
+      setIsLoading(false);
+      return;
+    }
+
+    let user;
+
+    try {
+      // Use the provided admin email for authentication
+      const userCredential = await createUserWithEmailAndPassword(auth, adminEmail, password);
+      user = userCredential.user;
+    } catch (error: any) {
+      console.error("Auth creation failed:", error);
+      let description = "Could not create administrator account.";
+      if (error.code === 'auth/email-already-in-use') {
+        description = `This email address is already in use. Please use a different one.`;
+      } else {
+        description = error.message;
+      }
+      toast({
+        variant: "destructive",
+        title: "Registration Failed",
+        description: description,
+      });
+      setIsLoading(false);
+      return;
+    }
+    
+    const requestData = {
+        schoolName,
+        schoolAlias: schoolAlias.toLowerCase(),
+        schoolAddress,
+        schoolLogoUrl: schoolLogo,
+        adminFullName,
+        adminEmail: adminEmail,
+        adminPhoneNumber,
+        adminUserId: user.uid,
+        status: 'pending',
+        requestedAt: serverTimestamp(),
+      };
+
+    try {
+      await addDoc(collection(firestore, 'schoolRequests'), requestData);
+      
+      toast({
+        title: "Registration Submitted",
+        description: "Your school registration is pending approval.",
+      });
+
+      router.push('/');
+    } catch(error) {
+        console.error("Firestore write failed:", error);
+        const permissionError = new FirestorePermissionError({
+            path: 'schoolRequests',
+            operation: 'create',
+            requestResourceData: requestData,
+        });
+        errorEmitter.emit('permission-error', permissionError);
+
+        toast({
+            variant: "destructive",
+            title: "Registration Failed",
+            description: "Could not save your registration details. Please try again.",
+        });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.5 }}
+        className="w-full max-w-5xl bg-white rounded-2xl shadow-xl p-8 md:p-12"
+      >
+        <h1 className="text-3xl md:text-4xl font-black text-slate-900 mb-2">Register Your School</h1>
+        <p className="text-slate-500 mb-8">Submit your school's details for approval by our team.</p>
+
+        <form onSubmit={handleSubmit} className="space-y-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-x-12 gap-y-10">
+            {/* Left Column */}
+            <div className="space-y-6">
+              <h2 className="text-xl font-bold text-slate-800 border-b pb-3">1. School Information</h2>
+              
+              <div className="space-y-2">
+                <Label htmlFor="schoolName">Official School Name</Label>
+                <div className="relative">
+                  <Building className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                  <Input id="schoolName" type="text" placeholder="e.g., Government High School Buea" value={schoolName} onChange={(e) => setSchoolName(e.target.value)} required className="pl-9" />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="schoolAlias">School Alias (for login)</Label>
+                <div className="relative">
+                  <Key className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                  <Input id="schoolAlias" type="text" placeholder="e.g., GHSB" value={schoolAlias} onChange={(e) => setSchoolAlias(e.target.value)} required className="pl-9 uppercase" />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="schoolAddress">School Address</Label>
+                <Input id="schoolAddress" type="text" placeholder="Your school's physical address" value={schoolAddress} onChange={(e) => setSchoolAddress(e.target.value)} required />
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="schoolLogo">School Logo</Label>
+                <div className="flex items-center gap-4">
+                  <label htmlFor="schoolLogo" className="flex-1 cursor-pointer">
+                    <div className="border-2 border-dashed border-slate-300 rounded-lg p-4 text-center hover:bg-slate-50">
+                      <Upload className="mx-auto w-8 h-8 text-slate-400 mb-2" />
+                      <span className="text-sm text-slate-500">{schoolLogoFile ? schoolLogoFile.name : 'Click to upload a logo (<2MB)'}</span>
+                    </div>
+                    <Input id="schoolLogo" type="file" onChange={handleLogoChange} className="hidden" accept="image/*" />
+                  </label>
+                  {schoolLogoFile && (
+                    <div className="w-16 h-16 rounded-lg object-cover border p-1 flex items-center justify-center">
+                        <Image src={URL.createObjectURL(schoolLogoFile)} alt="Logo preview" width={64} height={64} className="rounded-md object-contain" />
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Right Column */}
+            <div className="space-y-6">
+              <h2 className="text-xl font-bold text-slate-800 border-b pb-3">2. Administrator Details</h2>
+
+              <div className="space-y-2">
+                <Label htmlFor="adminFullName">Administrator's Full Name</Label>
+                <div className="relative">
+                  <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                  <Input id="adminFullName" type="text" placeholder="John Doe" value={adminFullName} onChange={(e) => setAdminFullName(e.target.value)} required className="pl-9" />
+                </div>
+              </div>
+              
+              <div className="space-y-2">
+                <Label htmlFor="adminPhoneNumber">Administrator's Phone Number</Label>
+                <div className="relative">
+                    <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                    <Input id="adminPhoneNumber" type="tel" placeholder="+237 6XX XXX XXX" value={adminPhoneNumber} onChange={(e) => setAdminPhoneNumber(e.target.value)} required className="pl-9" />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="adminEmail">Administrator Login Email</Label>
+                <div className="relative">
+                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                    <Input id="adminEmail" type="email" placeholder="you@example.com" value={adminEmail} onChange={(e) => setAdminEmail(e.target.value)} required className="pl-9" />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <Label htmlFor="password">Create Password</Label>
+                <div className="relative">
+                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                    <Input id="password" type="password" placeholder="Must be at least 6 characters" value={password} onChange={(e) => setPassword(e.target.value)} required className="pl-9" />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="md:col-span-2 pt-8 flex flex-col items-center">
+            <Button type="submit" className="w-full max-w-md text-lg py-6 font-bold" disabled={isLoading}>
+              {isLoading ? 'Submitting...' : 'Submit for Approval'}
+            </Button>
+            <Button type="button" variant="ghost" className="w-full max-w-md mt-4" onClick={() => router.push('/')}>
+                <Home className="mr-2 h-4 w-4" />
+                Back to Home
+            </Button>
+          </div>
+        </form>
+      </motion.div>
+    </div>
+  );
+}
+
+================================================================================
+2. ADMIN SIGN-IN FORM
+   (File: src/app/school/[schoolAlias]/admin/login/page.tsx)
+================================================================================
+'use client';
+
+import { useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { motion } from 'framer-motion';
+import { Mail, Lock, Home } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useToast } from '@/hooks/use-toast';
+import { signInWithEmailAndPassword, sendPasswordResetEmail, signOut } from 'firebase/auth';
+import { doc, getDoc } from 'firebase/firestore';
+import { useFirebase } from '@/firebase';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+  DialogTrigger,
+} from '@/components/ui/dialog';
+
+export default function AdminLoginPage() {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const router = useRouter();
+  const params = useParams();
+  const schoolAlias = params.schoolAlias as string;
+  const { toast } = useToast();
+  const { auth, firestore } = useFirebase();
+
+  const [resetEmail, setResetEmail] = useState('');
+  const [isResetting, setIsResetting] = useState(false);
+  const [isResetDialogOpen, setIsResetDialogOpen] = useState(false);
+
+  const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setIsLoading(true);
+
+    try {
+      // Step 1: Authenticate the user with email and password
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      const user = userCredential.user;
+
+      // Step 2: Verify the user is an admin for THIS school
+      const adminRoleRef = doc(firestore, 'roles_admin', user.uid);
+      const adminRoleDoc = await getDoc(adminRoleRef);
+
+      if (adminRoleDoc.exists() && adminRoleDoc.data().schoolAlias === schoolAlias) {
+        // Step 3: Success! Redirect to the admin dashboard for this school.
+        toast({
+          title: "Login Successful",
+          description: "Redirecting to your dashboard...",
+        });
+        window.location.href = `/admin?school=${schoolAlias}`;
+      } else {
+        // Step 4: Role mismatch. Sign out and show an error.
+        await signOut(auth);
+        throw new Error("This account is not authorized for this school's admin portal.");
+      }
+
+    } catch (error: any) {
+      console.error("Login failed:", error);
+      toast({
+        variant: "destructive",
+        title: "Login Failed",
+        description: error.message || "Invalid credentials or not authorized for this school.",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handlePasswordReset = async () => {
+    if (!resetEmail) {
+      toast({ variant: 'destructive', title: 'Email is required.' });
+      return;
+    }
+    setIsResetting(true);
+    try {
+      await sendPasswordResetEmail(auth, resetEmail);
+      toast({
+        title: 'Password Reset Email Sent',
+        description: 'Check your email inbox for instructions to reset your password.',
+      });
+      setIsResetDialogOpen(false);
+    } catch (error: any) {
+      console.error("Password reset failed:", error);
+      toast({
+        variant: 'destructive',
+        title: 'Password Reset Failed',
+        description: error.message,
+      });
+    } finally {
+      setIsResetting(false);
+    }
+  };
+
+  return (
+    <Dialog open={isResetDialogOpen} onOpenChange={setIsResetDialogOpen}>
+      <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
+        <motion.div
+          initial={{ opacity: 0, y: -20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="w-full max-w-md"
+        >
+          <div className="bg-white rounded-2xl shadow-xl p-8 text-center">
+            <h1 className="text-3xl font-black text-slate-800 mb-2">Admin Portal</h1>
+            <p className="text-slate-500 mb-8">Sign in to manage <span className="font-bold text-brand-600">{schoolAlias.toUpperCase()}</span></p>
+
+            <form onSubmit={handleLogin} className="space-y-6 text-left">
+              <div className="space-y-2">
+                <Label htmlFor="email">Admin Email</Label>
+                <div className="relative">
+                  <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                  <Input id="email" type="email" placeholder="admin@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required className="pl-9" />
+                </div>
+              </div>
+
+              <div className="space-y-2">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="password">Password</Label>
+                   <DialogTrigger asChild>
+                    <Button variant="link" type="button" className="px-0 h-auto text-xs text-brand-600">Forgot Password?</Button>
+                  </DialogTrigger>
+                </div>
+                <div className="relative">
+                  <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                  <Input id="password" type="password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} required className="pl-9" />
+                </div>
+              </div>
+
+              <Button type="submit" className="w-full text-lg py-5 font-bold" disabled={isLoading}>
+                {isLoading ? 'Signing In...' : 'Sign In'}
+              </Button>
+              <Button type="button" variant="ghost" className="w-full mt-2" onClick={() => router.push('/')}>
+                  <Home className="mr-2 h-4 w-4" />
+                  Back to Home
+              </Button>
+            </form>
+          </div>
+        </motion.div>
+      </div>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Reset Password</DialogTitle>
+          <DialogDescription>Enter your login email address to receive a password reset link.</DialogDescription>
+        </DialogHeader>
+        <div className="space-y-4 py-4">
+           <div className="space-y-2">
+            <Label htmlFor="reset-email-admin">Login Email</Label>
+            <Input
+              id="reset-email-admin"
+              type="email"
+              placeholder="your-login-email@example.com"
+              value={resetEmail}
+              onChange={(e) => setResetEmail(e.target.value)}
+            />
+          </div>
+        </div>
+        <DialogFooter>
+          <Button variant="outline" onClick={() => setIsResetDialogOpen(false)}>Cancel</Button>
+          <Button onClick={handlePasswordReset} disabled={isResetting}>
+            {isResetting ? 'Sending...' : 'Send Reset Link'}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+================================================================================
+3. UNIVERSAL TEACHER REGISTRATION FORM
+   (Suggested File: src/app/teacher/register/page.tsx)
+================================================================================
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { motion } from 'framer-motion';
+import { Mail, Lock, User, Phone, Home, GraduationCap } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useToast } from '@/hooks/use-toast';
+import { createUserWithEmailAndPassword, updateProfile } from 'firebase/auth';
+import { useFirebase } from '@/firebase';
+
+export default function TeacherRegisterPage() {
+  const [fullName, setFullName] = useState('');
+  const [phoneNumber, setPhoneNumber] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  
+  const router = useRouter();
+  const { toast } = useToast();
+  const { auth } = useFirebase();
+
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (password !== confirmPassword) {
+      toast({
+        variant: "destructive",
+        title: "Passwords do not match",
+        description: "Please re-enter your password.",
+      });
+      return;
+    }
+    setIsLoading(true);
+
+    try {
+      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      const user = userCredential.user;
+
+      await updateProfile(user, { displayName: fullName });
+      
+      toast({
+        title: "Registration Successful",
+        description: "Your teacher account has been created. You can now log in.",
+      });
+
+      router.push('/teacher/login');
+
+    } catch (error: any) {
+      console.error("Teacher registration failed:", error);
+      toast({
+        variant: "destructive",
+        title: "Registration Failed",
+        description: error.message || "An unexpected error occurred.",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
+      <motion.div
+        initial={{ opacity: 0, y: -20 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="w-full max-w-md"
+      >
+        <div className="bg-white rounded-2xl shadow-xl p-8 text-center">
+           <div className="mx-auto w-16 h-16 bg-indigo-50 text-indigo-500 rounded-2xl flex items-center justify-center mb-4">
+            <GraduationCap className="w-8 h-8" />
+          </div>
+          <h1 className="text-3xl font-black text-slate-800 mb-2">Teacher Registration</h1>
+          <p className="text-slate-500 mb-8">Create your universal teacher account.</p>
+
+          <form onSubmit={handleSubmit} className="space-y-6 text-left">
+            <div className="space-y-2">
+              <Label htmlFor="fullName">Full Name</Label>
+              <div className="relative">
+                <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Input id="fullName" type="text" placeholder="John Doe" value={fullName} onChange={(e) => setFullName(e.target.value)} required className="pl-9" />
+              </div>
+            </div>
+             <div className="space-y-2">
+              <Label htmlFor="phoneNumber">Phone Number</Label>
+              <div className="relative">
+                <Phone className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Input id="phoneNumber" type="tel" placeholder="671234567" value={phoneNumber} onChange={(e) => setPhoneNumber(e.target.value)} required className="pl-9" />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="email">Email Address</Label>
+              <div className="relative">
+                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Input id="email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required className="pl-9" />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="password">Password</Label>
+              <div className="relative">
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Input id="password" type="password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} required className="pl-9" />
+              </div>
+            </div>
+             <div className="space-y-2">
+              <Label htmlFor="confirmPassword">Confirm Password</Label>
+              <div className="relative">
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Input id="confirmPassword" type="password" placeholder="••••••••" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} required className="pl-9" />
+              </div>
+            </div>
+
+            <Button type="submit" className="w-full text-lg py-5 font-bold" disabled={isLoading}>
+              {isLoading ? 'Creating Account...' : 'Create Account'}
+            </Button>
+             <Button type="button" variant="ghost" className="w-full mt-2" onClick={() => router.push('/')}>
+                <Home className="mr-2 h-4 w-4" />
+                Back to Home
+            </Button>
+          </form>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+================================================================================
+4. UNIVERSAL TEACHER SIGN-IN FORM
+   (Suggested File: src/app/teacher/login/page.tsx)
+================================================================================
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { motion } from 'framer-motion';
+import { Mail, Lock, GraduationCap, Home, School } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useToast } from '@/hooks/use-toast';
+import { signInWithEmailAndPassword } from 'firebase/auth';
+import { doc, getDoc, query, collection, where, getDocs } from 'firebase/firestore';
+import { useFirebase } from '@/firebase';
+
+export default function TeacherUniversalLoginPage() {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [schoolAlias, setSchoolAlias] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const router = useRouter();
+  const { toast } = useToast();
+  const { auth, firestore } = useFirebase();
+
+  const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    if (!schoolAlias) {
+        toast({ variant: 'destructive', title: 'School Alias Required', description: 'Please enter the alias provided by your school administrator.'});
+        return;
+    }
+    setIsLoading(true);
+
+    try {
+      // 1. Authenticate the user with their universal email and password
+      const userCredential = await signInWithEmailAndPassword(auth, email, password);
+      const user = userCredential.user;
+
+      // 2. Verify the teacher is assigned to the school they are trying to log into.
+      // This logic checks if the teacher is registered as a user within that school's subcollection.
+      const userProfileRef = doc(firestore, 'schools', schoolAlias, 'users', user.uid);
+      const userProfileSnap = await getDoc(userProfileRef);
+
+      if (!userProfileSnap.exists() || !userProfileSnap.data().isTeacher) {
+         throw new Error("You are not registered as a teacher for this school.");
+      }
+      
+      toast({
+        title: "Login Successful",
+        description: `Redirecting to the portal for ${schoolAlias.toUpperCase()}...`,
+      });
+
+      // Redirect to the teacher dashboard, passing the school context
+      window.location.href = `/teacher?school=${schoolAlias}`;
+
+    } catch (error: any) {
+      console.error("Login failed:", error);
+      toast({
+        variant: "destructive",
+        title: "Login Failed",
+        description: error.message || "Invalid credentials or not authorized for this school.",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
+      <motion.div
+        initial={{ opacity: 0, y: -20 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="w-full max-w-md"
+      >
+        <div className="bg-white rounded-2xl shadow-xl p-8 text-center">
+          <div className="mx-auto w-16 h-16 bg-indigo-50 text-indigo-500 rounded-2xl flex items-center justify-center mb-4">
+            <GraduationCap className="w-8 h-8" />
+          </div>
+          <h1 className="text-3xl font-black text-slate-800 mb-2">Teacher Portal</h1>
+          <p className="text-slate-500 mb-8">Sign in with your universal teacher account.</p>
+
+          <form onSubmit={handleLogin} className="space-y-6 text-left">
+             <div className="space-y-2">
+              <Label htmlFor="schoolAlias">School Alias</Label>
+              <div className="relative">
+                <School className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Input id="schoolAlias" type="text" placeholder="GHSB" value={schoolAlias} onChange={(e) => setSchoolAlias(e.target.value.toLowerCase())} required className="pl-9" />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="email">Email Address</Label>
+              <div className="relative">
+                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Input id="email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required className="pl-9" />
+              </div>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="password">Password</Label>
+              <div className="relative">
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Input id="password" type="password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} required className="pl-9" />
+              </div>
+            </div>
+            <Button type="submit" className="w-full text-lg py-5 font-bold" disabled={isLoading}>
+              {isLoading ? 'Signing In...' : 'Sign In'}
+            </Button>
+            <div className='flex justify-between items-center'>
+                <Button type="button" variant="link" className="px-0" onClick={() => router.push('/')}>
+                    <Home className="mr-2 h-4 w-4" />
+                    Back to Home
+                </Button>
+                <Button type="button" variant="link" className="px-0" onClick={() => router.push('/teacher/register')}>
+                    Create Teacher Account
+                </Button>
+            </div>
+          </form>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
+
+
+================================================================================
+5. PARENT ACCESS LOGIC & SIGN-IN FORM
+   (File: src/app/school/[schoolAlias]/parent/login/page.tsx)
+================================================================================
+Logic Explanation:
+Parent access is provisioned by the school administrator, not through self-registration.
+1. The administrator uses the "Manage Parents" page in their dashboard.
+2. They select a student and link a parent's email address to that student's record.
+3. In a full implementation, this action would trigger the creation of a parent user account (if one doesn't already exist for that email) and send an invitation with a temporary password or a password-setting link.
+4. The parent then navigates to their school's parent portal login page (this form) and signs in with their email and the password they set.
+5. The system authenticates them and then verifies that they are linked to one or more students at that specific school before granting access to the parent dashboard.
+
+---
+'use client';
+
+import { useState } from 'react';
+import { useParams, useRouter } from 'next/navigation';
+import { motion } from 'framer-motion';
+import { Mail, Lock, Users, Home } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { useToast } from '@/hooks/use-toast';
+import { signInWithEmailAndPassword } from 'firebase/auth';
+import { useFirebase } from '@/firebase';
+
+export default function ParentLoginPage() {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+  const router = useRouter();
+  const params = useParams();
+  const schoolAlias = params.schoolAlias as string;
+  const { toast } = useToast();
+  const { auth } = useFirebase();
+
+  const handleLogin = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    setIsLoading(true);
+
+    try {
+       // In a real app, you'd also verify this user is a parent for this school
+      await signInWithEmailAndPassword(auth, email, password);
+      
+      toast({
+        title: "Login Successful",
+        description: "Redirecting to your portal...",
+      });
+
+      // Redirect to a future parent dashboard
+      router.push(`/parent?school=${schoolAlias}`);
+
+    } catch (error: any) {
+      console.error("Login failed:", error);
+      toast({
+        variant: "destructive",
+        title: "Login Failed",
+        description: "Invalid email or password. Please try again.",
+      });
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen bg-slate-100 flex items-center justify-center p-4">
+      <motion.div
+        initial={{ opacity: 0, y: -20 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="w-full max-w-md"
+      >
+        <div className="bg-white rounded-2xl shadow-xl p-8 text-center">
+          <div className="mx-auto w-16 h-16 bg-cyan-50 text-cyan-500 rounded-2xl flex items-center justify-center mb-4">
+            <Users className="w-8 h-8" />
+          </div>
+          <h1 className="text-3xl font-black text-slate-800 mb-2">Parent Portal</h1>
+          <p className="text-slate-500 mb-8">Sign in for <span className="font-bold text-brand-600">{schoolAlias.toUpperCase()}</span></p>
+
+          <form onSubmit={handleLogin} className="space-y-6 text-left">
+            <div className="space-y-2">
+              <Label htmlFor="email">Email</Label>
+              <div className="relative">
+                <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Input id="email" type="email" placeholder="you@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required className="pl-9" />
+              </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="password">Password</Label>
+              <div className="relative">
+                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <Input id="password" type="password" placeholder="••••••••" value={password} onChange={(e) => setPassword(e.target.value)} required className="pl-9" />
+              </div>
+            </div>
+
+            <Button type="submit" className="w-full text-lg py-5 font-bold" disabled={isLoading}>
+              {isLoading ? 'Signing In...' : 'Sign In'}
+            </Button>
+            <Button type="button" variant="ghost" className="w-full mt-2" onClick={() => router.push('/')}>
+                <Home className="mr-2 h-4 w-4" />
+                Back to Home
+            </Button>
+          </form>
+        </div>
+      </motion.div>
+    </div>
+  );
+}
