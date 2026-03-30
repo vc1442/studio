@@ -1,4 +1,3 @@
-
 ================================================================================
 HOME PAGE DESIGNING KIT - BLINGSMOCK DIGITAL v1.0
 ================================================================================
@@ -13,7 +12,7 @@ To inject this into a new application:
 2.  **Styling**: The full CSS and Tailwind configuration are under [STYLING]. Ensure these are placed in your `globals.css` and `tailwind.config.ts` respectively.
 3.  **Data & Translations**: The content for translations and placeholder images is under [DATA & TRANSLATIONS]. These should be placed in the corresponding files within your `src/lib` directory.
 4.  **Dependencies**: Ensure your `package.json` includes `react`, `next`, `tailwindcss`, `lucide-react`, and `framer-motion`.
-5.  **Authentication Hooks**: The logic for handling portal sign-in and registration is included. The functions `handlePortalAccess`, `handleAccessVault`, and the router push to `/register-school` are the key entry points. You will need to ensure the target routes (e.g., `/school/[alias]/admin/login`) exist in your application.
+5.  **Authentication Readiness**: The logic for handling portal sign-in and registration is included. The functions `handlePortalAccess`, `handleAccessVault`, and the router push to `/register-school` are the key entry points. You will need to ensure the target routes (e.g., `/school/[alias]/admin/login`) exist in your application.
 
 ================================================================================
 [HOME PAGE COMPONENT (JSX & LOGIC)] - from `src/app/page.tsx`
