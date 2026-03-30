@@ -302,6 +302,8 @@ export default function Home() {
             className="fixed inset-0 z-[90] bg-white pt-24 px-6 lg:hidden"
           >
             <div className="flex flex-col gap-6 text-center text-lg font-bold text-slate-900">
+              <button onClick={() => { handlePortalModalOpen('teacher'); setIsMenuOpen(false); }}>Teacher Portal</button>
+              <button onClick={() => { handlePortalModalOpen('parent'); setIsMenuOpen(false); }}>Parent Portal</button>
               <button onClick={() => { router.push('/register-school'); setIsMenuOpen(false); }}>Register School</button>
               <button onClick={toggleLang} className="text-base mt-4">{lang === 'en' ? 'Passer au Français' : 'Switch to English'}</button>
               {user && (
