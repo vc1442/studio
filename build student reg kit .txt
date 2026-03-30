@@ -1,0 +1,107 @@
+================================================================================
+BLINGSMOCK DIGITAL KIT: STUDENT REGISTRATION, ID & GRADING LOGIC v1.0
+================================================================================
+
+This document explains the core logic for student registration, ID generation,
+the academic structure of subjects and series, and the grade boundary system.
+
+---
+CONTENTS
+---
+1.  Student Registration Process
+2.  Student ID Generation & Locking Logic
+3.  Academic Structure (Classes, Series & Subjects)
+4.  Grade Boundary Logic & Application
+
+================================================================================
+1. STUDENT REGISTRATION PROCESS
+================================================================================
+
+The registration of students is handled exclusively by the School Administrator
+within their portal to ensure data integrity.
+
+*   **Context Selection:** The admin first selects the academic level (O-Level or A-Level) and the specific class (e.g., 'FORM FIVE SCIENCE').
+
+*   **Two Registration Methods:**
+    1.  **Manual Registration:** An admin can add students one by one using a simple form that captures the student's Full Name, Sex, Parent's Name, Parent's Phone, and Residence.
+    2.  **Excel Upload:** For bulk registration, the admin can download a pre-formatted Excel template. After filling it with student data, they can upload the file to register all students in that class at once.
+
+*   **Data Storage:** All registered student data is stored in a subcollection within the school's document structure in Firestore, specifically at:
+    `/schools/{schoolAlias}/students/`
+
+This ensures that each school's student data is completely isolated.
+
+================================================================================
+2. STUDENT ID GENERATION & LOCKING LOGIC
+================================================================================
+
+Student IDs (or Access Codes) are not generated immediately upon registration.
+They are assigned in a deliberate, final step by the administrator.
+
+*   **ID Distribution:** After all students for a class have been registered, the admin clicks the "Distribute Student IDs" button.
+
+*   **Generation Logic:**
+    1.  The system fetches all students registered in the selected class who do not yet have an ID.
+    2.  These students are sorted alphabetically by name.
+    3.  A unique ID is generated for each student based on the formula:
+        `{SCHOOL_ALIAS}` + `{CLASS_ABBREVIATION}` + `{SEQUENTIAL_NUMBER}`
+        -   **Example:** For the first student in the 'FORM FIVE ARTS' class at GHSB, the ID would be `GHSBF5A01`.
+
+*   **Registration Lock:**
+    -   Once IDs have been distributed, the administrator has the option to "Lock Registration".
+    -   This is a final, irreversible action that makes the student list and their assigned IDs permanent for that class. No further students can be added, and no changes can be made. This ensures the integrity of records for examination purposes.
+
+================================================================================
+3. ACADEMIC STRUCTURE (CLASSES, SERIES & SUBJECTS)
+================================================================================
+
+The platform uses a structured academic framework defined in the application's library.
+
+---
+**ORDINARY LEVEL (O-LEVEL)**
+---
+
+*   **Class: FORM FIVE SCIENCE (F5SCI)**
+    -   Subjects: MATHEMATICS (MATH), BIOLOGY (BIO), CHEMISTRY (CHEM), PHYSICS (PHY), ENGLISH LANGUAGE (ENGL), FRENCH (FRE), ADDITIONAL MATHS (A.MATH), GEOGRAPHY (GEO), COMPUTER SCIENCES (C.SC), RELIGIOUS STUDIES (REL.S), ECONOMICS (ECO).
+
+*   **Class: FORM FIVE ARTS (F5ART)**
+    -   Subjects: LITERATURE IN ENGLISH (LIT), HISTORY (HIST), ECONOMICS (ECO), COMMERCE (COMM), CITIZENSHIP EDUCATION (CZE), ENGLISH LANGUAGE (ENGL), FRENCH (FRE), MATHEMATICS (MATH), GEOGRAPHY (GEO), RELIGIOUS STUDIES (REL.S), COMPUTER SCIENCES (C.SC), ACCOUNTING (ACCT).
+
+---
+**ADVANCED LEVEL (A-LEVEL)**
+---
+
+*   **Stream: UPPER SIXTH SCIENCE (U6SCI)**
+    -   **S1 Series:** Pure Maths with Mechanics (PMM), Physics (PHY), Chemistry (CHEM), Further Maths (F.MATH), Computer Sciences (C.SC).
+    -   **S2 Series:** Biology (BIO), Chemistry (CHEM), Pure Maths with Mechanics (PMM), Physics (PHY), Computer Sciences (C.SC), Info and Comm. Tech (ICT).
+    -   **S3 Series:** Biology (BIO), Chemistry (CHEM), Pure Maths with Statistics (PMS), Geography (GEO), Computer Sciences (C.SC), Info and Comm. Tech (ICT).
+    -   **S4 Series:** Biology (BIO), Chemistry (CHEM), Geology (GGY), Pure Maths with Statistics (PMS), Info and Comm. Tech (ICT).
+    -   **S5 Series:** Biology (BIO), Chemistry (CHEM), Food Science and Nutrition (F.S.N), Pure Maths with Statistics (PMS), Info and Comm. Tech (ICT).
+
+*   **Stream: UPPER SIXTH ARTS (U6ART)**
+    -   **A1 Series:** Literature in English (LIT), History (HIST), French (FRE), Philosophy (PHILO), Info and Comm. Tech (ICT).
+    -   **A2 Series:** History (HIST), Economics (ECO), Geography (GEO), Pure Maths with Statistics (PMS), Info and Comm. Tech (ICT), English Language (ENGL).
+    -   **A3 Series:** Literature in English (LIT), History (HIST), Economics (ECO), French (FRE), Philosophy (PHILO), Info and Comm. Tech (ICT).
+    -   **A4 Series:** Economics (ECO), Geography (GEO), Pure Maths with Statistics (PMS), Info and Comm. Tech (ICT), English Language (ENGL).
+    -   **A5 Series:** Literature in English (LIT), History (HIST), Philosophy (PHILO), Religious Studies (REL.S), French (FRE), Info and Comm. Tech (ICT).
+
+
+================================================================================
+4. GRADE BOUNDARY LOGIC & APPLICATION
+================================================================================
+
+The grading system is customizable for each school.
+
+*   **Definition:** On the "Grade Boundaries" page, an administrator sets the *minimum score* required to achieve each letter grade (e.g., A, B, C...). This is done separately for both O-Level and A-Level.
+
+*   **Storage:** These settings are saved in Firestore at:
+    `/schools/{schoolAlias}/gradeBoundaries/{level}` (where level is 'O-Level' or 'A-Level').
+
+*   **Application:**
+    1.  **Mark Entry:** When a teacher enters a numerical score for a student, the system uses these boundaries to automatically calculate and save the corresponding letter grade.
+    2.  **Broadsheet Display:** The defined grade boundaries are displayed in a "GRADING KEY" section at the bottom of every official broadsheet, ensuring full transparency in how grades were determined.
+        -   **Logic:** The key is formatted to be easily readable, for example: `A: ≥75, B: ≥65, C: ≥50...`
+
+================================================================================
+END OF KIT
+================================================================================
