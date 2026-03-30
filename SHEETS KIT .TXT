@@ -1,0 +1,151 @@
+================================================================================
+BLINGSMOCK DIGITAL KIT: Broadsheet & Monitoring Sheet Logic v1.0
+================================================================================
+
+This document provides a comprehensive explanation of the logic, layout, and
+rules governing the generation of all academic sheets in the BlingsMock Digital
+platform. This kit contains explanations only, not code.
+
+---
+CONTENTS
+---
+1.  Core Sheet Design & Layout
+2.  The Broadsheet: Merit-Ranked Performance Summary
+3.  The Marks Monitoring Sheet: Administrative Overview
+4.  The Grade Boundary System: Logic and Application
+
+================================================================================
+1. CORE SHEET DESIGN & LAYOUT
+================================================================================
+
+All official sheets (Broadsheets and Monitoring Sheets) are designed with the
+following principles:
+
+-   **Format:** Standard A3 Landscape, ensuring all data is printable and fits
+    on a single, large-format page.
+-   **Branding:** Every sheet begins with a standardized header containing the
+    School's Logo, Official Name, and Address. The specific Examination Title
+    (e.g., "O-Level Mock Examination 2024") and the date of generation are
+    also prominently displayed.
+-   **Structure:** The main content is presented in a large data table, with
+    sticky headers for student names and serial numbers to make scrolling
+    through wide lists of subjects easy.
+
+================================================================================
+2. THE BROADSHEET: MERIT-RANKED PERFORMANCE SUMMARY
+================================================================================
+
+The broadsheet is the master document for summarizing student performance for an
+entire class.
+
+---
+**CRITICAL INSTRUCTION: SUBJECT ARRANGEMENT**
+---
+The horizontal order of subjects on the broadsheet is NOT alphabetical. It is
+intentionally predefined in a specific order to maintain a consistent and
+standardized layout across all schools and all generated documents.
+
+This order is considered a core part of the system's architecture and MUST BE
+RESPECTED. Any changes to this order would alter all past and future broadsheets.
+
+---
+**SUMMARY COLUMNS & RANKING LOGIC**
+---
+To the right of the individual subject marks, a set of summary columns provides
+a detailed analysis for each student:
+
+1.  **Papers Sat:** A simple count of the total number of subjects for which a
+    student has a recorded mark.
+2.  **Papers Passed:** A count of subjects where the student achieved a passing
+    grade.
+    -   **O-Level Passing Grades:** A, B, C, D, E.
+    -   **A-Level Passing Grades:** A, B, C, D, E.
+    -   (Grades F, U, and O are considered failing grades).
+3.  **Total Points:** The sum of points calculated from each grade. This is
+    crucial for ranking.
+    -   **O-Level Point System:** A=1, B=2, C=3, D=4, E=4, U=4. (Lower is better).
+    -   **A-Level Point System:** A=5, B=4, C=3, D=2, E=1, O=0, F=0. (Higher is better).
+4.  **A's:** The total count of 'A' grades achieved. This is a primary tie-breaker.
+5.  **B's:** The total count of 'B' grades achieved. This is a secondary tie-breaker.
+6.  **Status:** The final determination of PASS or FAIL.
+    -   **O-Level Pass Requirement:** A student must pass a minimum of **4 papers**.
+    -   **A-Level Pass Requirement:** A student must pass a minimum of **2 papers**.
+7.  **Rank:** The student's final position in the class, calculated based on a
+    strict merit-based hierarchy.
+
+**Merit-Based Ranking Logic:**
+Students are sorted in the following order of priority:
+1.  First, by **Status** (all 'PASS' students are ranked above all 'FAIL' students).
+2.  Second, by **Total Points** (for O-Level, a lower score is better; for A-Level, a higher score is better).
+3.  As a tie-breaker, by the total number of **'A' grades** (more is better).
+4.  As a final tie-breaker, by the total number of **'B' grades** (more is better).
+
+---
+**GRADE HIGHLIGHTING LOGIC**
+---
+-   **'A' Grades:** To make top performance instantly recognizable, any cell where a student has achieved an 'A' grade is visually highlighted with a distinct yellow ring and the grade is displayed inside a circular badge.
+-   **'B' Grades:** While 'B' grades are counted for tie-breaking in the ranking logic, they do not receive any special visual highlighting within the main grid. Their count is simply displayed in its own summary column.
+
+================================================================================
+3. THE MARKS MONITORING SHEET: ADMINISTRATIVE OVERVIEW
+================================================================================
+
+This sheet is a tool for administrators to track the progress of mark submissions
+in real-time.
+
+---
+**SUBJECT HEADER INFORMATION**
+---
+Unlike the broadsheet's simple headers, the monitoring sheet provides detailed
+context for each subject in a multi-line header:
+-   **Row 1:** The subject's abbreviation (e.g., 'PHY').
+-   **Row 2:** The full name of the teacher assigned to that subject.
+-   **Row 3:** The teacher's contact phone number.
+-   **Row 4:** The date the marks for that subject were submitted. If marks have not been submitted, this row will display "PENDING" to immediately flag it for follow-up.
+
+---
+**ADMIN VERIFICATION & LOCKING LOGIC**
+---
+At the very bottom of the monitoring grid, a special footer row labeled
+"Admin Verification (Lock)" is displayed.
+-   **Functionality:** This row contains a checkbox for each subject column.
+-   **Purpose:** When an administrator checks this box, it signifies that they
+    have verified the marks for that subject. This action "locks" the subject,
+    preventing the assigned teacher from making any further edits or changes to
+    the submitted marks for that class and exam. This is the final step in the
+    mark verification workflow.
+
+================================================================================
+4. THE GRADE BOUNDARY SYSTEM: LOGIC AND APPLICATION
+================================================================================
+
+The platform's grading system is not hardcoded; it is defined by the school's
+administrator to match their specific academic standards.
+
+---
+**LOGIC**
+---
+-   On the "Grade Boundaries" page, an administrator sets the **minimum score**
+    required to achieve each letter grade (e.g., A, B, C, etc.).
+-   This is configured separately for O-Level and A-Level. For example, an
+    admin might set 'A' to be a minimum score of 75 for O-Level, and 80 for A-Level.
+
+---
+**APPLICATION**
+---
+-   **During Mark Entry:** As soon as a teacher or admin enters a numerical score
+    for a student, the system references these predefined boundaries to
+    automatically calculate and save the correct letter grade.
+-   **On Broadsheets:** To ensure complete transparency, a "GRADING KEY" is printed
+    in the footer of every broadsheet. This key explicitly shows the grade
+    boundaries that were used to generate the results on that sheet. The format
+    is clear and easy to understand, for example:
+    -   **Ordinary Level:** A: ≥75, B: ≥65, C: ≥50, D: ≥45, E: ≥40, U: 0-29
+    -   **Advanced Level:** A: ≥70, B: ≥60, C: ≥50, D: ≥45, E: ≥40, O: 35-39, F: 0-34
+
+This ensures that any person viewing the document can understand exactly how the
+grades were derived from the raw scores.
+
+================================================================================
+END OF SHEETS KIT - BLINGSMOCK DIGITAL
+================================================================================
