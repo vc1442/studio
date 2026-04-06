@@ -1,0 +1,133 @@
+
+================================================================================
+BLINGSMOCK DIGITAL KIT: Admin Portal Sidebar & Dashboard v1.0
+================================================================================
+
+This document provides a detailed description of each sidebar navigation item in
+the BlingsMock Digital administrator portal and its corresponding function.
+
+---
+CONTENTS
+---
+1.  Dashboard
+2.  Register Students
+3.  Record Marks
+4.  Monitor Marks
+5.  O-Level Broadsheet
+6.  A-Level Broadsheet
+7.  Individual Reports
+8.  Manage Teachers
+9.  Manage Parents
+10. Career Encyclopedia
+11. Grade Boundaries
+12. Settings
+
+================================================================================
+1. DASHBOARD
+================================================================================
+-   **Icon:** `LayoutDashboard`
+-   **Route:** `/admin?school={alias}`
+-   **Function:** This is the main landing page for administrators after logging in. It serves as a central hub for academic analytics. Key features include:
+    -   **Data Filtering:** Admins can filter the entire dashboard view by `Academic Year`, `Mock Type`, and `Academic Level`.
+    -   **Statistical Cards:** At-a-glance metrics such as Total Students, Overall Average Score, Pass Rate, and Fail Rate.
+    -   **Visual Charts:** Graphical representations of Grade Distribution and Pass/Fail Rate comparisons.
+    -   **Performance Tables:** Lists of the Top 5 and Bottom 5 performing subjects based on average scores.
+    -   **AI-Powered Insights:** A dedicated section where an administrator can click to generate a detailed AI report that provides a summary, identifies key trends, and offers actionable recommendations based on the currently filtered data.
+
+================================================================================
+2. REGISTER STUDENTS
+================================================================================
+-   **Icon:** `UserPlus`
+-   **Route:** `/admin/register-students?school={alias}`
+-   **Function:** This is the primary interface for managing student enrollment for a specific class. It includes a multi-step workflow:
+    1.  **Manual Registration:** A form to add students one by one.
+    2.  **Excel Upload:** A feature to download a template and upload a completed file for bulk registration.
+    3.  **ID Distribution:** A crucial function that, once all students are registered, automatically generates and assigns a unique, permanent student ID to each student based on an alphabetical sort.
+    4.  **Registration Locking:** A final, irreversible action that locks the class list, preventing any further additions or modifications, ensuring data integrity for exams.
+
+================================================================================
+3. RECORD MARKS
+================================================================================
+-   **Icon:** `FilePenLine`
+-   **Route:** `/admin/record-marks?school={alias}`
+-   **Function:** A guided, wizard-style page for entering student scores. The process is designed to minimize errors:
+    1.  The admin first selects the context: `Academic Year`, `Mock Type`, `Level`, and `Class`.
+    2.  They are then offered two entry modes:
+        -   **Single Subject Entry:** Ideal for entering marks for one subject at a time.
+        -   **Bulk Marks Entry:** A powerful, spreadsheet-like grid for entering scores for all subjects for the entire class at once, complete with efficient keyboard navigation.
+
+================================================================================
+4. MONITOR MARKS
+================================================================================
+-   **Icon:** `Monitor`
+-   **Route:** `/admin/monitor-marks?school={alias}`
+-   **Function:** A real-time dashboard for administrators to track the progress of mark submissions from teachers.
+    -   It displays a master A3 grid where each subject column header shows the assigned teacher's name and contact number.
+    -   The date of submission is shown for each subject; if marks are not yet submitted, it's flagged as "PENDING".
+    -   Most importantly, it includes an "Admin Verification (Lock)" checkbox for each subject, allowing the admin to lock the marks from any further edits by the teacher once they are verified.
+
+================================================================================
+5. O-LEVEL BROADSHEET
+================================================================================
+-   **Icon:** `Sheet`
+-   **Route:** `/admin/olevel-broadsheet?school={alias}`
+-   **Function:** Generates the official, print-ready A3 broadsheet for O-Level students. This is a read-only view that automatically:
+    -   Arranges subjects in the standard, predefined order.
+    -   Calculates total scores, average scores, and total points.
+    -   Determines each student's Pass/Fail status based on the "4 papers passed" rule.
+    -   Ranks every student based on the strict merit-based logic (Status > Points > 'A's > 'B's).
+
+================================================================================
+6. A-LEVEL BROADSHEET
+================================================================================
+-   **Icon:** `Sheet`
+-   **Route:** `/admin/alevel-broadsheet?school={alias}`
+-   **Function:** Mirrors the O-Level broadsheet but is specifically for A-Level students. It uses the A-Level points system and the "2 papers passed" rule to determine status and rank.
+
+================================================================================
+7. INDIVIDUAL REPORTS
+================================================================================
+-   **Icon:** `FileText`
+-   **Route:** `/admin/individual-reports?school={alias}`
+-   **Function:** (Currently a placeholder) This page is intended for generating detailed, individual report cards for each student. Future functionality will include comparative analysis between Pre-Mock and Mock exam results.
+
+================================================================================
+8. MANAGE TEACHERS
+================================================================================
+-   **Icon:** `Users`
+-   **Route:** `/admin/manage-teachers?school={alias}`
+-   **Function:** This section allows administrators to register teachers for their school.
+    -   The primary method is via a simple Excel file upload containing the teacher's Full Name, Email, and Phone Number.
+    -   Upon registration, the system automatically creates an authentication account and a user profile for the teacher, assigning them a default password derived from the school alias and their phone number.
+
+================================================================================
+9. MANAGE PARENTS
+================================================================================
+-   **Icon:** `Contact`
+-   **Route:** `/admin/manage-parents?school={alias}`
+-   **Function:** A straightforward tool for linking parent accounts to their children's records. The administrator can select a student and enter the parent's email address. This action provisions the parent's access to the Parent Portal to view their child's results.
+
+================================================================================
+10. CAREER ENCYCLOPEDIA
+================================================================================
+-   **Icon:** `BookOpen`
+-   **Route:** `/admin/career-encyclopedia?school={alias}`
+-   **Function:** An interactive guide that allows administrators, students, and parents to explore potential university courses and career paths linked to specific A-Level subject combinations (Series).
+
+================================================================================
+11. GRADE BOUNDARIES
+================================================================================
+-   **Icon:** `Scaling`
+-   **Route:** `/admin/grade-boundaries?school={alias}`
+-   **Function:** A crucial settings page where the administrator defines the school's official grading policy. They set the minimum score required to achieve each letter grade (e.g., A ≥ 75, B ≥ 65) for both O-Level and A-Level. This configuration is fundamental as it's used platform-wide to automatically calculate grades from scores.
+
+================================================================================
+12. SETTINGS
+================================================================================
+-   **Icon:** `Settings`
+-   **Route:** `/admin/settings?school={alias}`
+-   **Function:** Allows the administrator to customize the branding and information that appears on all official printed documents. This includes the school's official name, address, slogan, and the names of the Principal and Dean of Studies for signature lines on broadsheets and reports.
+
+================================================================================
+END OF KIT - BLINGSMOCK DIGITAL
+================================================================================
