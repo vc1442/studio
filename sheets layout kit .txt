@@ -1,0 +1,111 @@
+================================================================================
+BLINGSMOCK DIGITAL KIT: Sheets Layout & Logic v2.0
+================================================================================
+
+This document provides a definitive guide to the layout, logic, and data flow for both the Broadsheet and the Marks Monitoring Sheet.
+
+---
+CONTENTS
+---
+1.  Universal Sheet Architecture
+2.  The Broadsheet: Detailed Layout & Logic
+3.  The Marks Monitoring Sheet: Detailed Layout & Logic
+
+================================================================================
+1. UNIVERSAL SHEET ARCHITECTURE
+================================================================================
+
+All official academic sheets are built on a shared foundation to ensure consistency and professionalism.
+
+*   **Format & Size:** Sheets are designed for a compact A3 Landscape format, making them ideal for printing and official record-keeping.
+
+*   **Dynamic Header:** Every sheet automatically captures and displays the school's official information, which is entered by the administrator in the "Settings" page:
+    - School Logo
+    - Official School Name
+    - School Address
+    The header also includes the specific Examination Title (e.g., "O-Level Mock Examination 2024") and the date the sheet was generated.
+
+*   **Student Data Capture:** The sheets are dynamically populated with student data. The list of students is automatically pulled from the registration records for the selected class, which can be populated either through manual single entry or bulk Excel upload via the "Register Students" page.
+
+*   **Student Name Display Logic:** Student names are handled intelligently to maintain a clean, single-line display:
+    - If a student has up to three names (e.g., "John Peter Doe"), the full name is displayed.
+    - If a student has four or more names (e.g., "Mary Anne Elizabeth Williams"), the system automatically abbreviates the middle names to initials (e.g., "Mary A. E. Williams") to ensure the entire name fits on one line without wrapping.
+
+================================================================================
+2. THE BROADSHEET: DETAILED LAYOUT & LOGIC
+================================================================================
+
+The Broadsheet is the final, merit-ranked performance summary for a class.
+
+---
+**Data Display & Sorting**
+---
+
+*   **Default View:** By default, the broadsheet displays all registered students for a given academic level (e.g., all of Form 5), combining both Arts and Science students into a single, unified list.
+
+*   **Primary Sorting:** The primary and non-negotiable sorting method is by **merit rank**. The system automatically calculates and sorts students based on the following strict hierarchy:
+    1.  **Status:** All students with a 'PASS' status are ranked above all students with a 'FAIL' status.
+    2.  **Total Points:** Within each status group, students are sorted by their total points (lower is better for O-Level, higher is better for A-Level).
+    3.  **Tie-Breakers:** If points are tied, the rank is decided by the total number of 'A' grades, then 'B' grades, and so on.
+
+*   **Filtering (Optional):** While the default is a combined view, the system architecture allows for filtering the displayed list to show only "Arts" or "Science" students if needed, while still maintaining the merit-based ranking within that filtered group.
+
+---
+**Columnar Layout**
+---
+
+1.  **Student Information (Fixed Columns):**
+    - S/N: The final calculated rank of the student.
+    - Full Name: The student's name, which remains visible ("sticky") while scrolling horizontally.
+
+2.  **Subject Marks (Dynamic Columns):**
+    - All subjects for the selected class are displayed as columns.
+    - **Crucial:** The order of these subjects is predefined and standardized in the system's configuration to ensure consistency across all schools. It is not alphabetical.
+    - Each cell displays the student's numerical score and their corresponding letter grade (e.g., "85 (A)").
+    - 'A' grades are visually highlighted with a yellow ring and a circular badge to make top performance instantly visible.
+
+3.  **Summary & Analysis Columns:**
+    - Papers Sat
+    - Papers Passed
+    - Total Points
+    - A's (Total count of 'A' grades, used as a primary tie-breaker)
+    - B's (Total count of 'B' grades, used as a secondary tie-breaker)
+    - Status ('PASS' or 'FAIL')
+
+================================================================================
+3. THE MARKS MONITORING SHEET: DETAILED LAYOUT & LOGIC
+================================================================================
+
+This sheet is an administrative tool for real-time tracking of mark submissions.
+
+---
+**Data Display & Sorting**
+---
+
+*   **Data Scope:** This sheet is generated for a specific class or stream selected by the administrator (e.g., 'Form 5 Arts', 'U6 Science', or a specific series like 'S1').
+
+*   **Sorting:** The student list is typically sorted alphabetically by default to make it easy for administrators to find specific students and check their submission status across all subjects.
+
+---
+**Columnar Layout**
+---
+
+1.  **Student Information (Fixed Columns):**
+    - S/N: A simple serial number.
+    - Full Name: The student's name, which remains visible ("sticky").
+
+2.  **Subject Columns (Detailed Headers):**
+    - The header for each subject column is a multi-line block providing rich context:
+        - **Line 1:** Subject Abbreviation (e.g., 'PHY').
+        - **Line 2:** Assigned Teacher's Name.
+        - **Line 3:** Assigned Teacher's Phone Number.
+        - **Line 4:** Submission Status (displays the date of submission in green, or "PENDING" in orange).
+
+3.  **Verification Footer Row:**
+    - A special row at the bottom of the table, labeled "Admin Verification (Lock)".
+    - It contains a checkbox for each subject column.
+    - **Logic:** Checking this box locks the marks for that subject, preventing the teacher from making any further edits. This is the final administrative sign-off for a subject's results.
+
+================================================================================
+END OF KIT - BLINGSMOCK DIGITAL
+================================================================================
