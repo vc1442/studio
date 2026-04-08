@@ -1,0 +1,126 @@
+================================================================================
+BLINGSMOCK DIGITAL KIT: Developer Portal Logic & Architecture v1.0
+================================================================================
+
+This document provides a complete conceptual overview of the Developer Portal,
+explaining its purpose, security model, and the function of each component.
+This kit contains explanations only, not source code.
+
+---
+CONTENTS
+---
+1.  Core Purpose of the Developer Portal
+2.  Access, Authentication & Authorization Logic
+3.  Key Components & Page Functions
+
+================================================================================
+1. CORE PURPOSE OF THE DEVELOPER PORTAL
+================================================================================
+
+The Developer Portal is a secure, restricted area of the application designed for
+high-level platform administration. Its primary responsibilities are:
+
+-   **Gatekeeping:** To review and approve or reject new school registration
+    requests submitted by prospective administrators.
+-   **System Integrity:** To manage the creation of core data structures
+    (school profiles, admin roles) that underpin the entire application's
+    multi-tenant architecture.
+-   **Administrative Support:** To provide top-level support for school
+    administrators, such as helping with account access recovery.
+
+================================================================================
+2. ACCESS, AUTHENTICATION & AUTHORIZATION LOGIC
+================================================================================
+
+Access to the developer portal is intentionally obscured and protected by a
+multi-layered security model.
+
+---
+**A. Stealth Entry Point**
+---
+-   **Trigger:** The portal is not accessible via any visible navigation links.
+    Access is initiated by a hidden "stealth" trigger on the main homepage.
+-   **Action:** A developer must perform **four consecutive clicks** on the
+    `Fingerprint` icon located in the website's footer. This action redirects
+    the user to the developer login page (`/developer/login`).
+
+---
+**B. Two-Factor Authentication**
+---
+The login process requires two distinct credentials:
+
+1.  **Firebase Authentication:** The user must first sign in with a standard
+    email and password that is registered with Firebase Authentication. The
+    system has a pre-configured developer account for this purpose.
+2.  **Master Passcode:** Upon successful email/password login, a dialog box
+    appears prompting for a hardcoded "Authority Code" or master passcode.
+    This acts as a second factor of authentication.
+
+Only after both credentials are validated is the user granted access.
+
+---
+**C. Firestore Role-Based Authorization**
+---
+Even with a successful login, a final authorization check is performed:
+
+-   **AuthGuard Logic:** Every page within the developer portal is protected by
+    an `AuthGuard` component.
+-   **Check:** This guard checks for the existence of a document in the
+    `/roles_developer/{user_id}` collection in Firestore, where `{user_id}` is
+    the unique ID of the currently logged-in user.
+-   **Access Denied:** If the document does not exist, the user is presented with
+    an error screen. This screen explicitly states that their permissions could
+    not be verified and shows them their own User ID, instructing them to ensure
+    a corresponding document is created in the `roles_developer` collection to
+    gain access. This provides a clear, actionable step for debugging permission
+    issues.
+
+================================================================================
+3. KEY COMPONENTS & PAGE FUNCTIONS
+================================================================================
+
+The developer portal consists of a simple layout with a sidebar for navigation
+between its core functions.
+
+---
+**A. School Requests Dashboard (Default Page)**
+---
+-   **Route:** `/developer`
+-   **Function:** This is the main dashboard and the first page a developer sees
+    after logging in.
+-   **Logic:** It queries the `schoolRequests` collection in Firestore and displays
+    a list of all requests that currently have a "pending" status. Each request
+    is displayed as a card showing the proposed school's name, alias, and the
+    prospective administrator's contact details.
+-   **Core Action: Approval:**
+    -   Each card has an "Approve" button.
+    -   Clicking this button triggers a multi-step batch write operation in
+        Firestore to atomically:
+        1.  Create the official school document under `/schools/{schoolAlias}`.
+        2.  Create the crucial administrator role document under
+            `/roles_admin/{admin_UID}`, linking the user to the school.
+        3.  Create the administrator's user profile within the school's private
+            subcollection at `/schools/{schoolAlias}/users/{admin_UID}`.
+        4.  Delete the original request document from the `schoolRequests`
+            collection.
+
+---
+**B. Manage Schools Page**
+---
+-   **Route:** `/developer/manage-users`
+-   **Function:** This page provides a view of all *approved* schools and serves as
+    a basic administrative support tool.
+-   **Logic:** It queries and lists all documents from the `/schools` collection.
+-   **Core Action: Admin Password Reset:**
+    -   A developer can click on any school in the list to open a dialog box.
+    -   This dialog fetches and displays the details of the administrator
+        assigned to that school (by looking up their role in `roles_admin` and
+        then their profile in the school's `users` subcollection).
+    -   A "Send Password Reset" button is available. Clicking it uses Firebase
+        Authentication's built-in functionality to send a password reset email to
+        the administrator's registered email address. This is a critical
+        function for providing top-tier user support.
+
+================================================================================
+END OF DEV PORTAL KIT
+================================================================================
